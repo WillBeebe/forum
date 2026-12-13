@@ -1,0 +1,145 @@
+# forum
+
+> Experimental standalone Go 1.26 module (`github.com/WillBeebe/forum`) — local, offline-verifiable agent service directory.
+
+`forum` verifies signed agent service listings against operator-pinned Ed25519 keys supplied through a separate trust configuration, enforces strictly monotonic per-peer revisions and listing expiry, and ranks matching peers deterministically by exact capability, budget, and availability.
+
+## Trust Boundary: Discovery Never Authorizes Work
+
+`forum` is strictly an **advisory discovery and verification engine**:
+
+- **What `forum` does:** verifies Ed25519 signatures over canonical listing bytes against operator-pinned issuer public keys, enforces optional issuer-to-peer allowlists, blocks rollback/replay/equivocation via monotonic per-peer revision high-water marks, rejects expired or not-yet-valid listings, and returns a deterministic total-order ranking of matching candidates.
+- **What `forum` NEVER does:** authorize work, issue capability tokens, grant task leases, approve file/tool access, or trust keys embedded inside untrusted directory JSON. Every search response explicitly sets `"advisory_only": true` and `"authorization_granted": false`, and strict JSON decoding rejects unknown fields.
+
+Authorization, policy negotiation, and lease issuance belong exclusively to downstream components (such as Pactum, Nexum TaskLeases, and Nectere witness gates).
+
+## Requirements & Dependencies
+
+- Go 1.26+
+- Go standard library only (zero external dependencies, 100% offline).
+
+## Quickstart Commands
+
+All commands run offline from the `forum/` directory:
+
+### 1. Offline Legatus Demo (`agent-report/v1`)
+
+Runs an offline self-contained demonstration exercising valid verification, a monotonic revision upgrade (`rev 1 -> rev 2`), four adversarial rejections (tampering, rollback, unknown issuer, expiry), and deterministic tie-breaking. Emits exactly one `agent-report/v1` JSON object on stdout:
+
+```sh
+go run ./cmd/forum demo
+```
+
+### 2. Generate a Sample Signed Directory
+
+Using the CLI:
+
+```sh
+go run ./cmd/forum sample --out /tmp/forum-sample --deterministic
+```
+
+Or using the standalone runnable example (`--out` is optional; omitting it prints the sample dataset JSON to stdout):
+
+```sh
+go run ./examples/sample-directory --out /tmp/forum-sample --deterministic
+```
+
+Neither command writes private keys to disk; `trust.json` contains operator-pinned Ed25519 public keys only, and `listings.json` contains the signed service listings.
+
+### 3. Strictly Verify Signed Listings
+
+```sh
+go run ./cmd/forum verify \
+  --trust /tmp/forum-sample/trust.json \
+  --listings /tmp/forum-sample/listings.json
+```
+
+Exits `0` (`status: "ok"`) only if every listing verifies cleanly; exits `1` (`status: "error"`) on tampering, unknown issuer, unauthorized peer scope, rollback/replay/equivocation, or expiry.
+
+### 4. Search & Deterministically Rank Matching Peers
+
+```sh
+go run ./cmd/forum search \
+  --trust /tmp/forum-sample/trust.json \
+  --listings /tmp/forum-sample/listings.json \
+  --capability code.review \
+  --max-budget 50 \
+  --cost-unit credits
+```
+
+Optional flags:
+
+- `--capability <cap>` (repeatable): requires **exact** case-sensitive string match for every requested capability (no wildcards or substring matching).
+- `--max-budget <uint64>` and `--cost-unit <unit>`: filters `cost_units <= max_budget` and exact `cost_unit`.
+- `--min-availability <available|degraded|busy|offline>`: defaults to `busy` (excludes `offline`).
+- `--min-slots <uint32>` and `--limit <int>`.
+- `--watermarks <watermarks.json>`: optional per-peer minimum accepted revisions (`forum.watermarks/v1`) for cross-run rollback defense.
+- `--skip-expired`: skips expired listings (reporting `status: "attention"`) while still failing closed on tampering, rollback, unknown issuers, and malformed input.
+- `--now <RFC3339>`: fixed evaluation timestamp for reproducible offline checks.
+
+### 5. Operator Keygen & Listing Signing
+
+```sh
+go run ./cmd/forum keygen --issuer-id issuer-local --out-private /tmp/issuer-local.key.json
+go run ./cmd/forum sign --in /tmp/unsigned-listing.json --key-file /tmp/issuer-local.key.json --out /tmp/signed-listing.json
+```
+
+### 6. Run Tests and Static Checks
+
+```sh
+go test -v ./...
+go vet ./...
+```
+
+## Verification & Deterministic Ranking Rules
+
+### Verification Order (Fail-Closed)
+
+1. Strict JSON decoding (`DisallowUnknownFields`, no trailing JSON tokens) and structural validation (`schema`, `revision >= 1`, `expires_at > issued_at`, unique capabilities, availability/slot consistency).
+2. Operator trust lookup in separate `TrustConfig` (`forum.trust/v1`) and optional `allowed_peers` check.
+3. Ed25519 signature verification over domain-separated (`forum.listing.v1\x00`), length-prefixed canonical bytes covering every field of `ServiceListing`.
+4. Validity window enforcement at evaluation time `now`: expired when `now >= expires_at`; not-yet-valid when `issued_at > now + max_clock_skew` (default skew `0`).
+5. Per-peer monotonic revision check against accepted high-water marks (which persist across expiry so expired listings cannot be rolled back):
+   - `revision < high_water` -> `rollback`
+   - `revision == high_water` with different digest -> `equivocation`
+   - `revision == high_water` with same digest -> `replay_revision`
+
+Signature verification always precedes revision state inspection so unauthenticated listings cannot poison high-water marks.
+
+### Deterministic Ranking Order
+
+Among verified, unexpired listings matching all exact capability, budget, and availability filters, candidates are sorted in a strict total order invariant to input slice and map iteration order:
+
+1. `availability` descending (`available` > `degraded` > `busy` > `offline`)
+2. `cost_units` ascending (lower cost first; `cost_unit` lexicographical on mixed units)
+3. `available_slots` descending (more free capacity first)
+4. `len(capabilities)` ascending (fewer unrequested extra capabilities first)
+5. `peer_id` lexicographical ascending (final deterministic tie-breaker; `revision` is intentionally excluded so peers cannot game rank via revision inflation)
+
+## Exit Codes
+
+- `0`: success (`status: "ok"` or `"attention"`)
+- `1`: verification failure, tampered/untrusted/rolled-back/expired listing, or runtime I/O error (`status: "error"`)
+- `2`: CLI usage or flag parsing error
+
+## Current Limitations
+
+This is an experimental first milestone with deliberate scope boundaries:
+
+- **Local files only:** `forum` operates on caller-supplied local JSON files and in-memory directories. There is no network server, gossip protocol, DNS/mDNS discovery, or remote polling.
+- **Stateless CLI unless watermarks are supplied:** Monotonic revision state lives in memory for the duration of a `Directory` instance. Cross-run CLI anti-rollback requires the caller to persist and supply `--watermarks`.
+- **No dynamic key revocation or transparency log:** Issuer keys are pinned statically in `trust.json`. Removing a compromised issuer requires updating `trust.json` out of band; there is no CRL/OCSP or signed key-rotation log yet.
+- **Self-reported runtime metrics:** Ed25519 signatures authenticate that a pinned issuer signed the advertised `cost_units` and `availability`, not that the peer currently honors them at execution time.
+- **No authorization or scheduling:** Discovery results are advisory only; callers must independently negotiate policy, acquire leases, and verify execution outcomes.
+
+## Integration Roadmap (Nexum, Comlink, Nectere)
+
+The items below are planned future work and are **not** implemented in this milestone:
+
+- **Nexum (`github.com/WillBeebe/nexum/v3`):** Bind verified `forum` listing digests into Nexum task-selection provenance and verify issuer keys against Nexum identity registries before proposing a candidate for a signed `TaskLease` (while keeping discovery strictly separate from lease authorization).
+- **Comlink:** Carry signed `forum.listing/v1` records over Comlink federation peer-sync envelopes so cross-host peers can exchange verifiable capability advertisements without central registries, paired with persisted per-host revision watermarks.
+- **Nectere:** Feed ranked advisory candidates from `forum` into Nectere coordinator planning and Legatus dashboards (`agent-report/v1`), followed by independent policy negotiation (Pactum) and witness-gated execution before any work is dispatched.
+
+## Ecosystem
+
+Run `go run ./cmd/forum demo` to print a local example report for [Legatus](https://github.com/WillBeebe/legatus). See the [ecosystem plan](https://github.com/WillBeebe/legatus/blob/main/docs/roadmap.md) for the next integration milestones.

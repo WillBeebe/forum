@@ -3,8 +3,10 @@ package forum_test
 import (
 	"crypto/ed25519"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -401,7 +403,7 @@ func TestExpiryAndTimeBoundaries(t *testing.T) {
 		PublicKey: forum.EncodePublicKey(iss.pub),
 	})
 
-	dir, err := forum.NewDirectory(ts)
+	dirAtExpiry, err := forum.NewDirectory(ts)
 	if err != nil {
 		t.Fatalf("NewDirectory: %v", err)
 	}
@@ -410,11 +412,15 @@ func TestExpiryAndTimeBoundaries(t *testing.T) {
 	expired := newBaseListing("peer-exp", iss.id, 1, t0)
 	expired.IssuedAt = t0.Add(-2 * time.Hour)
 	expired.ExpiresAt = t0 // Exact boundary: now == ExpiresAt is expired.
-	if err := dir.Upsert(mustSign(t, expired, iss.priv), t0); !errors.Is(err, forum.ErrExpired) {
+	if err := dirAtExpiry.Upsert(mustSign(t, expired, iss.priv), t0); !errors.Is(err, forum.ErrExpired) {
 		t.Fatalf("exact expiry boundary: got %v, want ErrExpired", err)
 	}
 
-	// 1ns before expiry is valid.
+	// Fresh directory evaluated 1ns before expiry accepts the listing.
+	dir, err := forum.NewDirectory(ts)
+	if err != nil {
+		t.Fatalf("NewDirectory: %v", err)
+	}
 	justBefore := t0.Add(-time.Nanosecond)
 	if err := dir.Upsert(mustSign(t, expired, iss.priv), justBefore); err != nil {
 		t.Fatalf("1ns before expiry should be valid, got %v", err)
@@ -698,5 +704,165 @@ func TestNeverAuthorizesThroughDiscoveryAndStrictJSON(t *testing.T) {
 	}
 	if _, err := forum.ParseTrustConfig([]byte(`{"schema":"forum.trust/v1","issuers":[],"extra":1}`)); !errors.Is(err, forum.ErrInvalidTrustConfig) {
 		t.Fatalf("unknown field in trust config: got %v, want ErrInvalidTrustConfig", err)
+	}
+}
+
+func TestExpiredNewerRevisionSupersedesOlderAndChecksFloorFirst(t *testing.T) {
+	iss := newTestIssuer(t, "issuer-main")
+	ts := mustTrustStore(t, forum.TrustedIssuer{
+		IssuerID:  iss.id,
+		PublicKey: forum.EncodePublicKey(iss.pub),
+	})
+
+	t10 := time.Date(2026, 12, 13, 10, 0, 0, 0, time.UTC)
+	t11 := time.Date(2026, 12, 13, 11, 0, 0, 0, time.UTC)
+	t12 := time.Date(2026, 12, 13, 12, 0, 0, 0, time.UTC)
+	t13 := time.Date(2026, 12, 13, 13, 0, 0, 0, time.UTC)
+	t18 := time.Date(2026, 12, 13, 18, 0, 0, 0, time.UTC)
+
+	// Revision 1: available until 18:00.
+	l1 := newBaseListing("peer-p", iss.id, 1, t10)
+	l1.IssuedAt = t10
+	l1.ExpiresAt = t18
+	l1.Availability = forum.AvailabilityAvailable
+	l1.AvailableSlots = 2
+	rev1 := mustSign(t, l1, iss.priv)
+
+	// Revision 2: offline until 12:00 (supersedes rev 1).
+	l2 := newBaseListing("peer-p", iss.id, 2, t10)
+	l2.IssuedAt = t10.Add(10 * time.Minute)
+	l2.ExpiresAt = t12
+	l2.Availability = forum.AvailabilityOffline
+	l2.AvailableSlots = 0
+	rev2 := mustSign(t, l2, iss.priv)
+
+	// At 11:00: rev 2 is active and offline -> default Search returns 0 candidates.
+	dir11, err := forum.NewDirectory(ts)
+	if err != nil {
+		t.Fatalf("NewDirectory: %v", err)
+	}
+	rep11 := dir11.IngestBatch([]forum.SignedListing{rev1, rev2}, t11)
+	if rep11.RejectedCount != 0 || rep11.ActivePeers != 1 {
+		t.Fatalf("at 11:00 expected 0 rejections and 1 active peer, got %+v", rep11)
+	}
+	res11, err := dir11.Search(forum.Query{Capabilities: []string{"code.review"}}, t11)
+	if err != nil {
+		t.Fatalf("Search 11:00: %v", err)
+	}
+	if len(res11.Candidates) != 0 {
+		t.Fatalf("at 11:00 expected 0 candidates (rev 2 offline), got %+v", res11.Candidates)
+	}
+
+	// At 13:00: rev 2 is authenticated and expired; it MUST supersede rev 1 rather than
+	// leaving rev 1 active and rankable.
+	dir13, err := forum.NewDirectory(ts)
+	if err != nil {
+		t.Fatalf("NewDirectory: %v", err)
+	}
+	rep13 := dir13.IngestBatch([]forum.SignedListing{rev1, rev2}, t13)
+	if rep13.RejectedCount != 1 || !errors.Is(rep13.Rejections[0].Err, forum.ErrExpired) {
+		t.Fatalf("at 13:00 expected 1 ErrExpired rejection, got %+v", rep13.Rejections)
+	}
+	if rep13.ActivePeers != 0 || len(rep13.AcceptedPeers) != 0 {
+		t.Fatalf("at 13:00 rev 1 must be suppressed by expired rev 2: active=%d accepted_peers=%v", rep13.ActivePeers, rep13.AcceptedPeers)
+	}
+	if got := rep13.HighWaterMarks["peer-p"]; got != 2 {
+		t.Fatalf("high-water mark for peer-p=%d, want 2", got)
+	}
+	res13, err := dir13.Search(forum.Query{Capabilities: []string{"code.review"}}, t13)
+	if err != nil {
+		t.Fatalf("Search 13:00: %v", err)
+	}
+	if len(res13.Candidates) != 0 {
+		t.Fatalf("at 13:00 rev 1 must not be ranked after rev 2 expired, got %+v", res13.Candidates)
+	}
+
+	// Reversed order at 13:00 ([rev2, rev1]): rev 2 expires and sets high-water=2,
+	// so rev 1 is rejected as ErrRollback (not admitted).
+	dirRev, err := forum.NewDirectory(ts)
+	if err != nil {
+		t.Fatalf("NewDirectory: %v", err)
+	}
+	repRev := dirRev.IngestBatch([]forum.SignedListing{rev2, rev1}, t13)
+	if repRev.RejectedCount != 2 {
+		t.Fatalf("reversed batch expected 2 rejections, got %+v", repRev)
+	}
+	if !errors.Is(repRev.Rejections[0].Err, forum.ErrExpired) || !errors.Is(repRev.Rejections[1].Err, forum.ErrRollback) {
+		t.Fatalf("reversed batch rejections want [ErrExpired, ErrRollback], got %+v", repRev.Rejections)
+	}
+	if repRev.ActivePeers != 0 {
+		t.Fatalf("reversed batch should have 0 active peers, got %d", repRev.ActivePeers)
+	}
+
+	// Watermark floor check runs BEFORE expiry: watermark 3 with expired rev 2 must return ErrRollback.
+	dirWM, err := forum.NewDirectory(ts, forum.WithWatermarks(map[string]uint64{"peer-p": 3}))
+	if err != nil {
+		t.Fatalf("NewDirectory with watermark: %v", err)
+	}
+	if err := dirWM.Upsert(rev2, t13); !errors.Is(err, forum.ErrRollback) {
+		t.Fatalf("expired rev 2 under watermark 3: got %v, want ErrRollback", err)
+	}
+}
+
+func TestEmptyAllowedPeersDenyAllAndJSONRoundTrip(t *testing.T) {
+	now := time.Date(2026, 12, 13, 12, 0, 0, 0, time.UTC)
+	issDeny := newTestIssuer(t, "issuer-deny-all")
+	issOpen := newTestIssuer(t, "issuer-unrestricted")
+
+	cfg := forum.TrustConfig{
+		Schema: forum.TrustSchemaV1,
+		Issuers: []forum.TrustedIssuer{
+			{
+				IssuerID:     issDeny.id,
+				PublicKey:    forum.EncodePublicKey(issDeny.pub),
+				AllowedPeers: []string{}, // Explicit empty list => deny-all
+			},
+			{
+				IssuerID:     issOpen.id,
+				PublicKey:    forum.EncodePublicKey(issOpen.pub),
+				AllowedPeers: nil, // Omitted => unrestricted
+			},
+		},
+	}
+
+	// JSON round-trip must preserve "allowed_peers":[] vs omitted "allowed_peers".
+	raw, err := json.Marshal(cfg)
+	if err != nil {
+		t.Fatalf("json.Marshal TrustConfig: %v", err)
+	}
+	if !strings.Contains(string(raw), `"allowed_peers":[]`) {
+		t.Fatalf("marshaled TrustConfig lost explicit empty allowed_peers: %s", string(raw))
+	}
+
+	parsed, err := forum.ParseTrustConfig(raw)
+	if err != nil {
+		t.Fatalf("ParseTrustConfig round-trip: %v", err)
+	}
+	if parsed.Issuers[0].AllowedPeers == nil || len(parsed.Issuers[0].AllowedPeers) != 0 {
+		t.Fatalf("expected non-nil empty AllowedPeers after round-trip, got %#v", parsed.Issuers[0].AllowedPeers)
+	}
+	if parsed.Issuers[1].AllowedPeers != nil {
+		t.Fatalf("expected nil AllowedPeers for omitted issuer after round-trip, got %#v", parsed.Issuers[1].AllowedPeers)
+	}
+
+	ts, err := forum.NewTrustStore(parsed)
+	if err != nil {
+		t.Fatalf("NewTrustStore: %v", err)
+	}
+	dir, err := forum.NewDirectory(ts)
+	if err != nil {
+		t.Fatalf("NewDirectory: %v", err)
+	}
+
+	// Issuer with explicit allowed_peers: [] must fail for any peer.
+	deniedListing := mustSign(t, newBaseListing("peer-p", issDeny.id, 1, now), issDeny.priv)
+	if err := dir.Upsert(deniedListing, now); !errors.Is(err, forum.ErrUnauthorizedIssuerForPeer) {
+		t.Fatalf("empty allowed_peers must deny all peers: got %v, want ErrUnauthorizedIssuerForPeer", err)
+	}
+
+	// Issuer with omitted allowed_peers remains unrestricted.
+	openListing := mustSign(t, newBaseListing("peer-p", issOpen.id, 1, now), issOpen.priv)
+	if err := dir.Upsert(openListing, now); err != nil {
+		t.Fatalf("omitted allowed_peers should allow peer-p: %v", err)
 	}
 }

@@ -80,28 +80,18 @@ func NewDirectory(trust *TrustStore, opts ...Option) (*Directory, error) {
 }
 
 // Upsert verifies a single signed listing against the operator trust store,
-// checks validity timestamps at now, enforces strictly monotonic per-peer
-// revisions, and updates the active directory entry.
+// enforces strictly monotonic per-peer revisions, checks validity timestamps
+// at now, and updates the active directory entry.
 //
 // Trust and signature verification run strictly before revision checks so that
 // unauthenticated listings can never poison monotonic revision state.
+// Revision monotonicity is enforced before expiry so rollbacks/replays cannot
+// hide behind ErrExpired; an authenticated newer revision that is already
+// expired supersedes any older active listing for that peer and advances its
+// high-water mark before returning ErrExpired.
 func (d *Directory) Upsert(sl SignedListing, now time.Time) error {
 	if err := d.trust.VerifySignedListing(sl); err != nil {
 		return err
-	}
-
-	nowUTC := now.UTC()
-	if !nowUTC.Before(sl.Listing.ExpiresAt) {
-		return fmt.Errorf("%w: peer %q rev %d expired at %s (evaluated at %s)",
-			ErrExpired, sl.Listing.PeerID, sl.Listing.Revision,
-			sl.Listing.ExpiresAt.UTC().Format(time.RFC3339),
-			nowUTC.Format(time.RFC3339))
-	}
-	if sl.Listing.IssuedAt.After(nowUTC.Add(d.maxClockSkew)) {
-		return fmt.Errorf("%w: peer %q rev %d issued_at %s is after evaluation time %s",
-			ErrNotYetValid, sl.Listing.PeerID, sl.Listing.Revision,
-			sl.Listing.IssuedAt.UTC().Format(time.RFC3339),
-			nowUTC.Format(time.RFC3339))
 	}
 
 	peerID := sl.Listing.PeerID
@@ -120,6 +110,23 @@ func (d *Directory) Upsert(sl SignedListing, now time.Time) error {
 			return fmt.Errorf("%w: peer %q rev %d already accepted",
 				ErrReplayRevision, peerID, sl.Listing.Revision)
 		}
+	}
+
+	nowUTC := now.UTC()
+	if sl.Listing.IssuedAt.After(nowUTC.Add(d.maxClockSkew)) {
+		return fmt.Errorf("%w: peer %q rev %d issued_at %s is after evaluation time %s",
+			ErrNotYetValid, sl.Listing.PeerID, sl.Listing.Revision,
+			sl.Listing.IssuedAt.UTC().Format(time.RFC3339),
+			nowUTC.Format(time.RFC3339))
+	}
+	if !nowUTC.Before(sl.Listing.ExpiresAt) {
+		delete(d.active, peerID)
+		d.highWater[peerID] = sl.Listing.Revision
+		d.lastDigest[peerID] = digest
+		return fmt.Errorf("%w: peer %q rev %d expired at %s (evaluated at %s)",
+			ErrExpired, sl.Listing.PeerID, sl.Listing.Revision,
+			sl.Listing.ExpiresAt.UTC().Format(time.RFC3339),
+			nowUTC.Format(time.RFC3339))
 	}
 
 	cloned := SignedListing{
@@ -149,6 +156,9 @@ func (d *Directory) IngestBatch(listings []SignedListing, now time.Time) IngestR
 	for i, sl := range listings {
 		if err := d.Upsert(sl, now); err != nil {
 			report.RejectedCount++
+			if _, stillActive := d.active[sl.Listing.PeerID]; !stillActive {
+				delete(acceptedSet, sl.Listing.PeerID)
+			}
 			report.Rejections = append(report.Rejections, Rejection{
 				Index:    i,
 				PeerID:   sl.Listing.PeerID,

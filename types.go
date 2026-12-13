@@ -95,11 +95,13 @@ type TrustConfig struct {
 }
 
 // TrustedIssuer pins an issuer ID to a specific Ed25519 public key.
+// AllowedPeers is nil (omitted in JSON) for unrestricted peer access, an explicit
+// empty slice ([] in JSON) for deny-all, or a non-empty allowlist of peer_ids.
 type TrustedIssuer struct {
 	IssuerID     string   `json:"issuer_id"`
 	PublicKey    string   `json:"public_key"` // Strict standard base64-encoded 32-byte Ed25519 public key
 	Description  string   `json:"description,omitempty"`
-	AllowedPeers []string `json:"allowed_peers,omitempty"` // Optional allowlist of peer_ids this issuer may sign for
+	AllowedPeers []string `json:"allowed_peers,omitzero"` // nil/omitted = unrestricted; [] = deny-all; non-empty = allowlist
 }
 
 // ServiceListing is the signed payload describing an agent peer's advertised service.

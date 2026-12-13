@@ -57,6 +57,21 @@ func (f *optionalUint64Flag) Set(s string) error {
 	return nil
 }
 
+type uint32Flag uint32
+
+func (f *uint32Flag) String() string {
+	return strconv.FormatUint(uint64(*f), 10)
+}
+
+func (f *uint32Flag) Set(s string) error {
+	v, err := strconv.ParseUint(s, 10, 32)
+	if err != nil {
+		return fmt.Errorf("invalid uint32 %q: %w", s, err)
+	}
+	*f = uint32Flag(v)
+	return nil
+}
+
 type keyFileDocument struct {
 	Schema     string `json:"schema"`
 	IssuerID   string `json:"issuer_id"`
@@ -279,7 +294,7 @@ func runSearch(args []string, stdout, stderr io.Writer) int {
 		maxBudget      optionalUint64Flag
 		costUnit       string
 		minAvailStr    string
-		minSlots       uint
+		minSlots       uint32Flag
 		limit          int
 		skipExpired    bool
 		nowStr         string
@@ -292,7 +307,7 @@ func runSearch(args []string, stdout, stderr io.Writer) int {
 	fs.Var(&maxBudget, "max-budget", "Maximum advertised cost_units")
 	fs.StringVar(&costUnit, "cost-unit", "", "Required exact cost_unit (e.g. credits)")
 	fs.StringVar(&minAvailStr, "min-availability", string(forum.AvailabilityBusy), "Minimum availability (available, degraded, busy, offline)")
-	fs.UintVar(&minSlots, "min-slots", 0, "Minimum advertised available_slots")
+	fs.Var(&minSlots, "min-slots", "Minimum advertised available_slots (uint32)")
 	fs.IntVar(&limit, "limit", 0, "Maximum number of ranked candidates to return (0 = all)")
 	fs.BoolVar(&skipExpired, "skip-expired", false, "Skip expired listings instead of failing verification (tampering, rollback, and unknown issuers still fail closed)")
 	fs.StringVar(&nowStr, "now", "", "Evaluation timestamp in RFC3339 format (defaults to current UTC time)")

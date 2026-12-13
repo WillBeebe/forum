@@ -98,13 +98,13 @@ go vet ./...
 ### Verification Order (Fail-Closed)
 
 1. Strict JSON decoding (`DisallowUnknownFields`, no trailing JSON tokens) and structural validation (`schema`, `revision >= 1`, `expires_at > issued_at`, unique capabilities, availability/slot consistency).
-2. Operator trust lookup in separate `TrustConfig` (`forum.trust/v1`) and optional `allowed_peers` check.
+2. Operator trust lookup in separate `TrustConfig` (`forum.trust/v1`) and `allowed_peers` check (omitted = unrestricted; explicit `[]` = deny-all; non-empty list = allowlist).
 3. Ed25519 signature verification over domain-separated (`forum.listing.v1\x00`), length-prefixed canonical bytes covering every field of `ServiceListing`.
-4. Validity window enforcement at evaluation time `now`: expired when `now >= expires_at`; not-yet-valid when `issued_at > now + max_clock_skew` (default skew `0`).
-5. Per-peer monotonic revision check against accepted high-water marks (which persist across expiry so expired listings cannot be rolled back):
+4. Per-peer monotonic revision check against high-water marks / `--watermarks` floors (runs before expiry so rollbacks, replays, and equivocations cannot hide behind `--skip-expired`):
    - `revision < high_water` -> `rollback`
    - `revision == high_water` with different digest -> `equivocation`
    - `revision == high_water` with same digest -> `replay_revision`
+5. Validity window enforcement at evaluation time `now`: not-yet-valid when `issued_at > now + max_clock_skew` (default skew `0`); expired when `now >= expires_at`. An authenticated newer revision that is already expired supersedes any older active listing for that peer and advances its high-water mark before returning `expired`, preventing stale revisions from being resurrected.
 
 Signature verification always precedes revision state inspection so unauthenticated listings cannot poison high-water marks.
 

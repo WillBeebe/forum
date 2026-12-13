@@ -402,3 +402,187 @@ func TestCLIKeygenExclusivePrivateFile(t *testing.T) {
 		t.Fatalf("dangling symlink target should not have been created, lstat err=%v", err)
 	}
 }
+
+func TestCLISkipExpiredSuppressesSupersededAndRespectsWatermarks(t *testing.T) {
+	tmpDir := t.TempDir()
+	pub, priv, err := forum.GenerateKeypair()
+	if err != nil {
+		t.Fatalf("GenerateKeypair: %v", err)
+	}
+
+	trustPath := filepath.Join(tmpDir, "trust.json")
+	if err := writePrettyJSONFile(trustPath, forum.TrustConfig{
+		Schema: forum.TrustSchemaV1,
+		Issuers: []forum.TrustedIssuer{
+			{IssuerID: "issuer-ops", PublicKey: forum.EncodePublicKey(pub)},
+		},
+	}, 0o644); err != nil {
+		t.Fatalf("write trust: %v", err)
+	}
+
+	t10 := time.Date(2026, 12, 13, 10, 0, 0, 0, time.UTC)
+	t11 := time.Date(2026, 12, 13, 11, 0, 0, 0, time.UTC)
+	t12 := time.Date(2026, 12, 13, 12, 0, 0, 0, time.UTC)
+	t13 := time.Date(2026, 12, 13, 13, 0, 0, 0, time.UTC)
+	t18 := time.Date(2026, 12, 13, 18, 0, 0, 0, time.UTC)
+
+	rev1, err := forum.SignListing(forum.ServiceListing{
+		Schema:         forum.ListingSchemaV1,
+		PeerID:         "peer-p",
+		IssuerID:       "issuer-ops",
+		Revision:       1,
+		IssuedAt:       t10,
+		ExpiresAt:      t18,
+		Capabilities:   []string{"code.review"},
+		CostUnits:      20,
+		CostUnit:       "credits",
+		Availability:   forum.AvailabilityAvailable,
+		AvailableSlots: 2,
+	}, priv)
+	if err != nil {
+		t.Fatalf("sign rev1: %v", err)
+	}
+	rev2, err := forum.SignListing(forum.ServiceListing{
+		Schema:         forum.ListingSchemaV1,
+		PeerID:         "peer-p",
+		IssuerID:       "issuer-ops",
+		Revision:       2,
+		IssuedAt:       t10.Add(10 * time.Minute),
+		ExpiresAt:      t12,
+		Capabilities:   []string{"code.review"},
+		CostUnits:      20,
+		CostUnit:       "credits",
+		Availability:   forum.AvailabilityOffline,
+		AvailableSlots: 0,
+	}, priv)
+	if err != nil {
+		t.Fatalf("sign rev2: %v", err)
+	}
+
+	batchPath := filepath.Join(tmpDir, "batch.json")
+	if err := writePrettyJSONFile(batchPath, forum.DirectoryDocument{
+		Schema:   forum.DirectorySchemaV1,
+		Listings: []forum.SignedListing{rev1, rev2},
+	}, 0o644); err != nil {
+		t.Fatalf("write batch: %v", err)
+	}
+
+	// At 11:00, rev 2 is active and offline -> 0 candidates.
+	var stdout, stderr bytes.Buffer
+	code := run([]string{
+		"search", "--trust", trustPath, "--listings", batchPath,
+		"--capability", "code.review", "--skip-expired", "--now", t11.Format(time.RFC3339),
+	}, &stdout, &stderr)
+	if code != exitOK {
+		t.Fatalf("search 11:00 exit=%d stderr=%s", code, stderr.String())
+	}
+	rep11 := decodeSingleReport(t, stdout.Bytes())
+	cands11 := rep11.Result["search"].(map[string]any)["candidates"].([]any)
+	if len(cands11) != 0 {
+		t.Fatalf("search 11:00 expected 0 candidates, got %d", len(cands11))
+	}
+
+	// At 13:00, rev 2 is expired and supersedes rev 1 -> still 0 candidates (rev 1 NOT resurrected).
+	stdout.Reset()
+	stderr.Reset()
+	code = run([]string{
+		"search", "--trust", trustPath, "--listings", batchPath,
+		"--capability", "code.review", "--skip-expired", "--now", t13.Format(time.RFC3339),
+	}, &stdout, &stderr)
+	if code != exitOK {
+		t.Fatalf("search 13:00 exit=%d stderr=%s", code, stderr.String())
+	}
+	rep13 := decodeSingleReport(t, stdout.Bytes())
+	if rep13.Status != forum.StatusAttention {
+		t.Fatalf("search 13:00 status=%q, want attention", rep13.Status)
+	}
+	cands13 := rep13.Result["search"].(map[string]any)["candidates"].([]any)
+	if len(cands13) != 0 {
+		t.Fatalf("search 13:00 must not resurrect superseded rev 1, got %v", cands13)
+	}
+
+	// Expired rev 2 alone against watermark 3 must fail closed with exit 1 (rollback), NOT exit 0.
+	onlyRev2Path := filepath.Join(tmpDir, "rev2.json")
+	if err := writePrettyJSONFile(onlyRev2Path, forum.DirectoryDocument{
+		Schema:   forum.DirectorySchemaV1,
+		Listings: []forum.SignedListing{rev2},
+	}, 0o644); err != nil {
+		t.Fatalf("write rev2: %v", err)
+	}
+	wmPath := filepath.Join(tmpDir, "wm.json")
+	if err := writePrettyJSONFile(wmPath, forum.WatermarksDocument{
+		Schema:    forum.WatermarksSchemaV1,
+		Revisions: map[string]uint64{"peer-p": 3},
+	}, 0o644); err != nil {
+		t.Fatalf("write watermarks: %v", err)
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = run([]string{
+		"search", "--trust", trustPath, "--listings", onlyRev2Path,
+		"--watermarks", wmPath, "--skip-expired", "--now", t13.Format(time.RFC3339),
+	}, &stdout, &stderr)
+	if code != exitError {
+		t.Fatalf("expired rev 2 under watermark 3 with --skip-expired exit=%d, want %d", code, exitError)
+	}
+	wmRep := decodeSingleReport(t, stdout.Bytes())
+	if wmRep.Status != forum.StatusError {
+		t.Fatalf("watermark rollback status=%q, want error", wmRep.Status)
+	}
+	ingestObj := wmRep.Result["ingest"].(map[string]any)
+	rejs := ingestObj["rejections"].([]any)
+	if len(rejs) != 1 || rejs[0].(map[string]any)["code"] != "rollback" {
+		t.Fatalf("expected rollback rejection code, got %v", rejs)
+	}
+}
+
+func TestCLISearchMinSlotsUint32Bounds(t *testing.T) {
+	tmpDir := t.TempDir()
+	nowStr := "2026-12-13T12:00:00Z"
+
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"sample", "--out", tmpDir, "--now", nowStr, "--deterministic"}, &stdout, &stderr); code != exitOK {
+		t.Fatalf("sample exit=%d stderr=%s", code, stderr.String())
+	}
+	trustPath := filepath.Join(tmpDir, "trust.json")
+	listingsPath := filepath.Join(tmpDir, "listings.json")
+
+	// MaxUint32 (4294967295) is valid and filters out all sample peers (0 matches).
+	stdout.Reset()
+	stderr.Reset()
+	code := run([]string{
+		"search", "--trust", trustPath, "--listings", listingsPath,
+		"--min-slots", "4294967295", "--now", nowStr,
+	}, &stdout, &stderr)
+	if code != exitOK {
+		t.Fatalf("search --min-slots 4294967295 exit=%d stderr=%s", code, stderr.String())
+	}
+	rep := decodeSingleReport(t, stdout.Bytes())
+	cands := rep.Result["search"].(map[string]any)["candidates"].([]any)
+	if len(cands) != 0 {
+		t.Fatalf("expected 0 candidates for --min-slots 4294967295, got %d", len(cands))
+	}
+
+	// MaxUint32 + 1 (4294967296) must be rejected with exitUsage (2), never truncated to 0.
+	stdout.Reset()
+	stderr.Reset()
+	code = run([]string{
+		"search", "--trust", trustPath, "--listings", listingsPath,
+		"--min-slots", "4294967296", "--now", nowStr,
+	}, &stdout, &stderr)
+	if code != exitUsage {
+		t.Fatalf("search --min-slots 4294967296 exit=%d, want %d", code, exitUsage)
+	}
+
+	// Negative value must also be rejected with exitUsage (2).
+	stdout.Reset()
+	stderr.Reset()
+	code = run([]string{
+		"search", "--trust", trustPath, "--listings", listingsPath,
+		"--min-slots", "-1", "--now", nowStr,
+	}, &stdout, &stderr)
+	if code != exitUsage {
+		t.Fatalf("search --min-slots -1 exit=%d, want %d", code, exitUsage)
+	}
+}

@@ -42,7 +42,9 @@ func NewTrustStore(cfg TrustConfig) (*TrustStore, error) {
 		}
 
 		var allowed map[string]struct{}
-		if len(iss.AllowedPeers) > 0 {
+		if iss.AllowedPeers != nil {
+			// Explicit empty slice [] compiles to a non-nil empty map (deny-all),
+			// distinct from nil/omitted AllowedPeers (unrestricted).
 			allowed = make(map[string]struct{}, len(iss.AllowedPeers))
 			for j, peerID := range iss.AllowedPeers {
 				if err := validateToken(fmt.Sprintf("issuers[%d].allowed_peers[%d]", i, j), peerID); err != nil {

@@ -532,7 +532,7 @@ func runKeygen(args []string, stdout, stderr io.Writer) int {
 		desc       string
 	)
 	fs.StringVar(&issuerID, "issuer-id", "", "Unique issuer identifier (required)")
-	fs.StringVar(&outPrivate, "out-private", "", "Output path for Ed25519 private key JSON with 0600 permissions (required)")
+	fs.StringVar(&outPrivate, "out-private", "", "Output path for new Ed25519 private key JSON (created exclusively with 0600 permissions; refuses existing files or symlinks) (required)")
 	fs.StringVar(&desc, "description", "", "Optional human-readable description for the issuer")
 
 	if err := fs.Parse(args); err != nil {
@@ -564,7 +564,7 @@ func runKeygen(args []string, stdout, stderr io.Writer) int {
 	if err := os.MkdirAll(filepath.Dir(outPrivate), 0o755); err != nil {
 		return failReport(stdout, stderr, fmt.Sprintf("Failed to prepare directory for %q: %v", outPrivate, err), nil)
 	}
-	if err := writePrettyJSONFile(outPrivate, keyDoc, 0o600); err != nil {
+	if err := writePrettyPrivateJSONFile(outPrivate, keyDoc); err != nil {
 		return failReport(stdout, stderr, fmt.Sprintf("Failed to write private key file: %v", err), nil)
 	}
 
@@ -735,6 +735,53 @@ func writePrettyJSONFile(path string, v any, perm os.FileMode) error {
 	}
 	data = append(data, '\n')
 	return os.WriteFile(path, data, perm)
+}
+
+func writePrettyPrivateJSONFile(path string, v any) error {
+	data, err := json.MarshalIndent(v, "", "  ")
+	if err != nil {
+		return err
+	}
+	data = append(data, '\n')
+	return writePrivateFileExclusive(path, data)
+}
+
+// writePrivateFileExclusive creates path exclusively with 0600 permissions,
+// refusing to overwrite an existing file or follow a symlink.
+func writePrivateFileExclusive(path string, data []byte) error {
+	if _, err := os.Lstat(path); err == nil {
+		return fmt.Errorf("refusing to overwrite existing path %q", path)
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("stat %q: %w", path, err)
+	}
+
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return fmt.Errorf("create private file %q: %w", path, err)
+	}
+
+	cleanup := func() {
+		_ = f.Close()
+		_ = os.Remove(path)
+	}
+
+	if err := f.Chmod(0o600); err != nil {
+		cleanup()
+		return fmt.Errorf("chmod 0600 %q: %w", path, err)
+	}
+	if _, err := f.Write(data); err != nil {
+		cleanup()
+		return fmt.Errorf("write %q: %w", path, err)
+	}
+	if err := f.Sync(); err != nil {
+		cleanup()
+		return fmt.Errorf("sync %q: %w", path, err)
+	}
+	if err := f.Close(); err != nil {
+		_ = os.Remove(path)
+		return fmt.Errorf("close %q: %w", path, err)
+	}
+	return nil
 }
 
 func failReport(stdout, stderr io.Writer, msg string, result any) int {

@@ -306,3 +306,99 @@ func TestCLIKeygenAndSignRoundTrip(t *testing.T) {
 		t.Fatalf("verify signed listing exit=%d stderr=%s", code, stderr.String())
 	}
 }
+
+func TestCLIKeygenExclusivePrivateFile(t *testing.T) {
+	tmpDir := t.TempDir()
+
+	// 1. Fresh target is created with exact mode 0600.
+	freshPath := filepath.Join(tmpDir, "fresh.key.json")
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"keygen", "--issuer-id", "issuer-fresh", "--out-private", freshPath}, &stdout, &stderr); code != exitOK {
+		t.Fatalf("keygen fresh exit=%d stderr=%s", code, stderr.String())
+	}
+	info, err := os.Lstat(freshPath)
+	if err != nil {
+		t.Fatalf("lstat fresh key: %v", err)
+	}
+	if got := info.Mode().Perm(); got != 0o600 {
+		t.Fatalf("fresh private key mode=%04o, want 0600", got)
+	}
+
+	// 2. Existing 0644 target is refused (exit 1) and old contents and mode remain untouched.
+	existingPath := filepath.Join(tmpDir, "existing.key.json")
+	originalContent := []byte("original-non-key-content\n")
+	if err := os.WriteFile(existingPath, originalContent, 0o644); err != nil {
+		t.Fatalf("seed existing 0644 file: %v", err)
+	}
+	if err := os.Chmod(existingPath, 0o644); err != nil {
+		t.Fatalf("chmod existing 0644 file: %v", err)
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	if code := run([]string{"keygen", "--issuer-id", "issuer-overwrite", "--out-private", existingPath}, &stdout, &stderr); code != exitError {
+		t.Fatalf("keygen existing 0644 exit=%d, want %d", code, exitError)
+	}
+	rep := decodeSingleReport(t, stdout.Bytes())
+	if rep.Status != forum.StatusError {
+		t.Fatalf("keygen existing status=%q, want error", rep.Status)
+	}
+	gotContent, err := os.ReadFile(existingPath)
+	if err != nil {
+		t.Fatalf("read existing file after refused keygen: %v", err)
+	}
+	if !bytes.Equal(gotContent, originalContent) {
+		t.Fatalf("existing file content modified: got %q, want %q", string(gotContent), string(originalContent))
+	}
+	existingInfo, err := os.Lstat(existingPath)
+	if err != nil {
+		t.Fatalf("lstat existing file: %v", err)
+	}
+	if got := existingInfo.Mode().Perm(); got != 0o644 {
+		t.Fatalf("existing file mode changed: got %04o, want 0644", got)
+	}
+
+	// 3a. Symlink pointing to an existing file is refused and target remains untouched.
+	realTarget := filepath.Join(tmpDir, "real-target.txt")
+	targetContent := []byte("do-not-clobber\n")
+	if err := os.WriteFile(realTarget, targetContent, 0o644); err != nil {
+		t.Fatalf("seed symlink target: %v", err)
+	}
+	linkPath := filepath.Join(tmpDir, "link-existing.key.json")
+	if err := os.Symlink(realTarget, linkPath); err != nil {
+		t.Fatalf("create symlink: %v", err)
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	if code := run([]string{"keygen", "--issuer-id", "issuer-symlink", "--out-private", linkPath}, &stdout, &stderr); code != exitError {
+		t.Fatalf("keygen symlink exit=%d, want %d", code, exitError)
+	}
+	linkRep := decodeSingleReport(t, stdout.Bytes())
+	if linkRep.Status != forum.StatusError {
+		t.Fatalf("keygen symlink status=%q, want error", linkRep.Status)
+	}
+	afterTarget, err := os.ReadFile(realTarget)
+	if err != nil {
+		t.Fatalf("read symlink target after refused keygen: %v", err)
+	}
+	if !bytes.Equal(afterTarget, targetContent) {
+		t.Fatalf("symlink target modified: got %q, want %q", string(afterTarget), string(targetContent))
+	}
+
+	// 3b. Dangling symlink pointing to a non-existent target is also refused and never creates target.
+	danglingTarget := filepath.Join(tmpDir, "dangling-dest.key.json")
+	danglingLink := filepath.Join(tmpDir, "dangling-link.key.json")
+	if err := os.Symlink(danglingTarget, danglingLink); err != nil {
+		t.Fatalf("create dangling symlink: %v", err)
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	if code := run([]string{"keygen", "--issuer-id", "issuer-dangling", "--out-private", danglingLink}, &stdout, &stderr); code != exitError {
+		t.Fatalf("keygen dangling symlink exit=%d, want %d", code, exitError)
+	}
+	if _, err := os.Lstat(danglingTarget); !os.IsNotExist(err) {
+		t.Fatalf("dangling symlink target should not have been created, lstat err=%v", err)
+	}
+}

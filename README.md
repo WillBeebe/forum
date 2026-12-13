@@ -84,6 +84,8 @@ go run ./cmd/forum keygen --issuer-id issuer-local --out-private /tmp/issuer-loc
 go run ./cmd/forum sign --in /tmp/unsigned-listing.json --key-file /tmp/issuer-local.key.json --out /tmp/signed-listing.json
 ```
 
+`forum keygen --out-private` creates the private key file exclusively with `0600` permissions (`O_CREATE|O_EXCL`) and refuses to overwrite any pre-existing file or follow symlinks.
+
 ### 6. Run Tests and Static Checks
 
 ```sh

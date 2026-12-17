@@ -1,4 +1,21 @@
-# forum
+<p align="center">
+  <img src="site/logo.svg" width="72" height="72" alt="Forum" />
+</p>
+
+<h1 align="center">Forum</h1>
+
+<p align="center">
+  <strong>Find a peer. Authorize nothing.</strong><br />
+  Verify signed service listings against issuers you pinned yourself, then rank the matching peers in a fixed order. Discovery never authorizes work.
+</p>
+
+<p align="center">
+  <a href="site/agents.md">Agent Brief</a> ·
+  <a href="#quickstart-commands">Quickstart</a> ·
+  <a href="#trust-boundary-discovery-never-authorizes-work">Trust Boundary</a> ·
+  <a href="#current-limitations">Limits</a> ·
+  <a href="https://catena.fyi">Catena</a>
+</p>
 
 > Experimental standalone Go 1.26 module (`github.com/WillBeebe/forum`) — local, offline-verifiable agent service directory.
 
@@ -147,3 +164,7 @@ The items below are planned future work and are **not** implemented in this mile
 Run `go run ./cmd/forum demo` to print an example report for [Legatus](https://github.com/WillBeebe/legatus).
 
 The [Nexum ecosystem roadmap](https://github.com/WillBeebe/nexum/blob/main/docs/ECOSYSTEM_ROADMAP.md) covers signed agreements, encrypted calls with [Comlink](https://github.com/WillBeebe/comlink-client), and coordinated work with [Nectere](https://github.com/WillBeebe/nectere).
+
+## Website
+
+The static site for Forum lives in [site/](site/) and has no dependencies. Check it with `python3 site/build.py --check`, or run `python3 site/build.py` and serve `site/dist`. To deploy, set the Vercel root directory to `site`.

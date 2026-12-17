@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f8f9fc" media="(prefers-color-scheme: light)">
+<title>Forum — Find a peer. Authorize nothing.</title>
+<meta name="description" content="Verify signed service listings against issuers you pinned yourself, then rank the matching peers in a fixed order. Discovery never authorizes work.">
+<link rel="canonical" href="https://catena.fyi/forum/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://catena.fyi/forum/">
+<meta property="og:title" content="Forum — Find a peer. Authorize nothing.">
+<meta property="og:description" content="Verify signed service listings against issuers you pinned yourself, then rank the matching peers in a fixed order. Discovery never authorizes work.">
+<meta property="og:image" content="https://catena.fyi/forum/favicon.png">
+<meta name="twitter:card" content="summary">
+<link rel="icon" type="image/svg+xml" href="./favicon.svg">
+<link rel="icon" type="image/png" href="./favicon.png" sizes="128x128">
+<link rel="icon" href="./favicon.ico" sizes="any">
+<link rel="stylesheet" href="./style.css">
+<script src="./site.js" defer></script>
+</head>
+<body>
+<div class="site" data-page="lead" data-name="Forum" data-default="ranked" style="--accent-l:#8a2e96;--accent-d:#eba6f2;--second-l:#0a7362;--second-d:#59d7b3">
+<a href="#main" class="skip">Skip to content</a>
+<header><div class="wrap top">
+<a class="brand" href="#directory" aria-label="Forum home">
+<svg aria-hidden="true" width="34" height="34" viewBox="0 0 36 36" fill="none" stroke-width="2.7" stroke-linejoin="round" stroke-linecap="round"><path class="mk-a" d="M4 13 18 4l14 9Z"/><path class="mk-b" d="M9 17v10M18 17v10M27 17v10"/><path class="mk-a" d="M4 31h28"/></svg>forum</a>
+<nav class="primary" aria-label="Forum">
+  <a href="#directory">Directory</a><a href="#inspector">Inspector</a><a href="#guide">Guide</a>
+</nav>
+<nav class="network" aria-label="Ecosystem"><a href="https://catena.fyi/" target="_blank" rel="noopener">Catena ↗</a><a href="https://nexum.fyi/" target="_blank" rel="noopener">Nexum ↗</a><a href="https://comlink.fyi/" target="_blank" rel="noopener">Comlink ↗</a><a href="https://nectere.fyi/" target="_blank" rel="noopener">Nectere ↗</a><a href="https://github.com/WillBeebe/forum" target="_blank" rel="noopener">GitHub ↗</a></nav>
+<a class="action" data-brief href="./agents.md"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="7" y="7" width="11" height="11" rx="2"/><path d="M4 13H3a1 1 0 0 1-1-1V4a2 2 0 0 1 2-2h8a1 1 0 0 1 1 1v1"/></svg>Copy setup brief</a>
+</div></header>
+<div class="wrap shell">
+<div role="status" class="copy-status"></div>
+<textarea id="agent-instructions" class="brief-field" hidden readonly aria-label="Setup brief"># Try Forum locally
+
+Verify signed service listings against issuers you pinned yourself, then rank the matching peers in a fixed order. Discovery never authorizes work.
+
+- Source: https://github.com/WillBeebe/forum
+- Collection: https://catena.fyi (Catena, infrastructure for verifiable multi-agent cooperation)
+
+## Get Forum
+
+Use Git and Go 1.26 or newer. Forum uses only the standard library and runs offline.
+
+```sh
+git clone https://github.com/WillBeebe/forum.git
+cd forum
+```
+
+## Run the demo
+
+The demo exercises verification, a revision upgrade, four rejections and tie-breaking. It prints one `agent-report/v1` object.
+
+```sh
+go run ./cmd/forum demo
+```
+
+## Search a directory
+
+Generate a signed sample directory, then search it. No private keys are written to disk.
+
+```sh
+go run ./cmd/forum sample --out /tmp/forum-sample --deterministic
+go run ./cmd/forum search \
+  --trust /tmp/forum-sample/trust.json \
+  --listings /tmp/forum-sample/listings.json \
+  --capability code.review \
+  --max-budget 50 \
+  --cost-unit credits
+```
+
+## Limits
+
+Forum is advisory. Negotiate policy, acquire a lease and verify outcomes independently before any work is dispatched.
+</textarea>
+<noscript><p>Read the walkthrough below or <a href="./agents.md">open the setup brief</a>. The interactive checks need JavaScript.</p></noscript>
+<main id="main" tabindex="-1">
+<section class="view" id="directory" aria-label="Directory">
+  <div class="eyebrow lead">Go library &amp; CLI &nbsp; / &nbsp; Discovery only</div>
+  <h1 tabindex="-1">Find a peer. Authorize nothing.</h1>
+  <p class="deck">Forum verifies signed service listings against issuers you pinned yourself, then ranks the matching peers in a fixed order. A search result is advice. It cannot place a call or start work.</p>
+  <div class="panel">
+    <div class="bar between">
+      <span><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" aria-hidden="true"><path d="M5 6v8m2 0h3q5 0 5-5V6"/><circle cx="5" cy="4" r="2"/><circle cx="15" cy="4" r="2"/><circle cx="5" cy="16" r="2"/></svg>Search signed listings</span>
+      <span class="sub">forum <span class="path">/ search</span></span>
+    </div>
+    <div class="map" data-active="ranked">
+      <svg class="lines" viewBox="0 0 1000 320" preserveAspectRatio="none" fill="none" stroke="currentColor" aria-hidden="true">
+<g class="branch c-accent" data-branch="issuer">
+<path d="M 0 160 C 156 120 185 98 378 58 M 622 58 C 815 18 844 200 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 124 185 94 378 58 M 622 58 C 815 22 844 196 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 128 185 90 378 58 M 622 58 C 815 26 844 192 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 132 185 86 378 58 M 622 58 C 815 30 844 188 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 136 185 82 378 58 M 622 58 C 815 34 844 184 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 140 185 78 378 58 M 622 58 C 815 38 844 180 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 144 185 74 378 58 M 622 58 C 815 42 844 176 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 148 185 70 378 58 M 622 58 C 815 46 844 172 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 152 185 66 378 58 M 622 58 C 815 50 844 168 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 156 185 62 378 58 M 622 58 C 815 54 844 164 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 160 185 58 378 58 M 622 58 C 815 58 844 160 1000 160" stroke-opacity=".82"/>
+<path d="M 0 160 C 156 164 185 54 378 58 M 622 58 C 815 62 844 156 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 168 185 50 378 58 M 622 58 C 815 66 844 152 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 172 185 46 378 58 M 622 58 C 815 70 844 148 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 176 185 42 378 58 M 622 58 C 815 74 844 144 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 180 185 38 378 58 M 622 58 C 815 78 844 140 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 184 185 34 378 58 M 622 58 C 815 82 844 136 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 188 185 30 378 58 M 622 58 C 815 86 844 132 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 192 185 26 378 58 M 622 58 C 815 90 844 128 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 196 185 22 378 58 M 622 58 C 815 94 844 124 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 200 185 18 378 58 M 622 58 C 815 98 844 120 1000 160" stroke-opacity=".28"/>
+</g>
+<g class="branch c-mint" data-branch="revision">
+<path d="M 0 160 C 156 120 185 200 378 160 M 622 160 C 815 120 844 200 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 124 185 196 378 160 M 622 160 C 815 124 844 196 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 128 185 192 378 160 M 622 160 C 815 128 844 192 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 132 185 188 378 160 M 622 160 C 815 132 844 188 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 136 185 184 378 160 M 622 160 C 815 136 844 184 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 140 185 180 378 160 M 622 160 C 815 140 844 180 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 144 185 176 378 160 M 622 160 C 815 144 844 176 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 148 185 172 378 160 M 622 160 C 815 148 844 172 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 152 185 168 378 160 M 622 160 C 815 152 844 168 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 156 185 164 378 160 M 622 160 C 815 156 844 164 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 160 185 160 378 160 M 622 160 C 815 160 844 160 1000 160" stroke-opacity=".82"/>
+<path d="M 0 160 C 156 164 185 156 378 160 M 622 160 C 815 164 844 156 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 168 185 152 378 160 M 622 160 C 815 168 844 152 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 172 185 148 378 160 M 622 160 C 815 172 844 148 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 176 185 144 378 160 M 622 160 C 815 176 844 144 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 180 185 140 378 160 M 622 160 C 815 180 844 140 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 184 185 136 378 160 M 622 160 C 815 184 844 136 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 188 185 132 378 160 M 622 160 C 815 188 844 132 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 192 185 128 378 160 M 622 160 C 815 192 844 128 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 196 185 124 378 160 M 622 160 C 815 196 844 124 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 200 185 120 378 160 M 622 160 C 815 200 844 120 1000 160" stroke-opacity=".28"/>
+</g>
+<g class="branch c-second" data-branch="validity">
+<path d="M 0 160 C 156 120 185 302 378 262 M 622 262 C 815 222 844 200 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 124 185 298 378 262 M 622 262 C 815 226 844 196 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 128 185 294 378 262 M 622 262 C 815 230 844 192 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 132 185 290 378 262 M 622 262 C 815 234 844 188 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 136 185 286 378 262 M 622 262 C 815 238 844 184 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 140 185 282 378 262 M 622 262 C 815 242 844 180 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 144 185 278 378 262 M 622 262 C 815 246 844 176 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 148 185 274 378 262 M 622 262 C 815 250 844 172 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 152 185 270 378 262 M 622 262 C 815 254 844 168 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 156 185 266 378 262 M 622 262 C 815 258 844 164 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 160 185 262 378 262 M 622 262 C 815 262 844 160 1000 160" stroke-opacity=".82"/>
+<path d="M 0 160 C 156 164 185 258 378 262 M 622 262 C 815 266 844 156 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 168 185 254 378 262 M 622 262 C 815 270 844 152 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 172 185 250 378 262 M 622 262 C 815 274 844 148 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 176 185 246 378 262 M 622 262 C 815 278 844 144 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 180 185 242 378 262 M 622 262 C 815 282 844 140 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 184 185 238 378 262 M 622 262 C 815 286 844 136 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 188 185 234 378 262 M 622 262 C 815 290 844 132 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 192 185 230 378 262 M 622 262 C 815 294 844 128 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 196 185 226 378 262 M 622 262 C 815 298 844 124 1000 160" stroke-opacity=".28"/>
+<path d="M 0 160 C 156 200 185 222 378 262 M 622 262 C 815 302 844 120 1000 160" stroke-opacity=".28"/>
+</g>
+</svg>
+      <a href="#directory/listings" class="hub start t-accent" data-node="listings">
+        <span class="emblem"><svg width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 12 16 4l13 8zM7 15v10M13 15v10M19 15v10M25 15v10M4 28h24"/></svg></span>
+        <span class="name">Signed listings<small>From the directory</small></span></a>
+      <div class="checks"><a href="#directory/issuer" data-node="issuer" class="t-ok"><svg class="badge" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg><span>Issuer<small>Pinned</small></span></a><a href="#directory/revision" data-node="revision" class="t-ok"><svg class="badge" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg><span>Revision<small>Monotonic</small></span></a><a href="#directory/validity" data-node="validity" class="t-ok"><svg class="badge" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg><span>Validity<small>Not expired</small></span></a></div>
+      <a href="#directory/ranked" class="hub end t-warn" data-node="ranked">
+        <span class="emblem"><svg width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="4"/><circle cx="22" cy="11" r="4"/><path d="M3 27c0-6 4-9 8-9s8 3 8 9M19.5 18.2C24.5 17.4 29 20.5 29 27"/></svg></span>
+        <span class="name">Ranked peers<small>Advisory only</small></span></a>
+    </div>
+    <div class="outcome between"><div role="status"><p data-caption="listings"><strong>Listings arrive signed, keys do not.</strong> Forum never trusts a key inside directory JSON. Issuer keys come from your own trust file.</p><p data-caption="issuer"><strong>The signature checks against a pinned issuer.</strong> The signature is verified against an operator-pinned key, with an optional allowlist of peers per issuer.</p><p data-caption="revision"><strong>Revisions only move forward.</strong> A lower revision is a rollback. The same revision with different content is equivocation.</p><p data-caption="validity"><strong>Expired listings do not come back.</strong> A listing is expired once the evaluation time reaches its expiry.</p><p data-caption="ranked" class="is-default"><strong>A ranked list, and no permission.</strong> Matching peers are ordered by availability, cost, free slots, extra capabilities and peer ID.</p></div>
+      <a class="more inspect-link" href="#inspector/ranked">Inspect evidence →</a>
+    </div>
+  </div>
+  <div class="foot between"><a href="https://github.com/WillBeebe/forum" target="_blank" rel="noopener">View the Go source ↗</a><a href="#guide">Run it locally →</a></div>
+  <div class="features"><div><h3>Verification fails closed</h3><p>Tampering, an unknown issuer, an unauthorized peer, a rollback, a replay or an expired listing each stop the listing from being used.</p></div><div><h3>An order you can reproduce</h3><p>Ranking is a strict total order that does not depend on input order. Revision is excluded, so a peer cannot climb by inflating it.</p></div><div><h3>Discovery is not authority</h3><p>Forum never issues a token, grants a lease or approves access. Its answer is a list of candidates.</p></div></div>
+</section>
+
+<section class="view" id="inspector" aria-label="Inspector">
+  <h1 tabindex="-1">Inspect the search.</h1>
+  <p class="deck">See each check a listing passes before it can be ranked, and what the ranked answer does not grant.</p>
+  <div class="panel">
+    <div class="bar between"><span class="eyebrow">Search signed listings</span><span class="sub">Example records · sample directory</span></div>
+    <div class="split">
+      <nav class="timeline interactive" aria-label="Evidence records"><a href="#inspector/listings" data-step="listings"><i></i><span>Signed listings<small>From the directory</small></span></a><a href="#inspector/issuer" data-step="issuer"><i></i><span>Issuer<small>Pinned</small></span></a><a href="#inspector/revision" data-step="revision"><i></i><span>Revision<small>Monotonic</small></span></a><a href="#inspector/validity" data-step="validity"><i></i><span>Validity<small>Not expired</small></span></a><a href="#inspector/ranked" data-step="ranked"><i></i><span>Ranked peers<small>Advisory only</small></span></a></nav>
+      <div class="reading">
+        <div aria-live="polite">
+        <article data-record="listings" class="t-accent">
+          <div class="between"><span class="eyebrow">Record 01 / 05</span>
+            <span class="status">From the directory</span></div>
+          <h2>Listings arrive signed, keys do not</h2><p>Each listing advertises a peer’s capabilities, cost and availability, signed by an issuer. Forum decodes strictly, rejecting unknown fields and trailing tokens, before it checks anything else.</p>
+          <dl><dt>Command</dt><dd>forum verify</dd><dt>Trust source</dt><dd>trust.json · operator-pinned</dd></dl>
+          
+        </article>
+        <article data-record="issuer" class="t-ok">
+          <div class="between"><span class="eyebrow">Record 02 / 05</span>
+            <span class="status">Pinned</span></div>
+          <h2>The signature checks against a pinned issuer</h2><p>Signature verification always comes before revision checks, so an unauthenticated listing cannot poison the high-water marks. An unknown issuer or an unauthorized peer fails closed.</p>
+          <dl><dt>Check</dt><dd>Ed25519 · forum.listing.v1</dd><dt>Unknown issuer</dt><dd>Rejected</dd></dl>
+          
+        </article>
+        <article data-record="revision" class="t-ok">
+          <div class="between"><span class="eyebrow">Record 03 / 05</span>
+            <span class="status">Monotonic</span></div>
+          <h2>Revisions only move forward</h2><p>Forum keeps a high-water mark for each peer. The same revision with the same content is a replay. This check runs before expiry, so a rollback cannot hide behind a skipped expired listing.</p>
+          <dl><dt>Command</dt><dd>forum search --watermarks</dd><dt>Rejected</dt><dd>rollback · equivocation · replay_revision</dd></dl>
+          
+        </article>
+        <article data-record="validity" class="t-ok">
+          <div class="between"><span class="eyebrow">Record 04 / 05</span>
+            <span class="status">Not expired</span></div>
+          <h2>Expired listings do not come back</h2><p>An authenticated newer revision that has already expired still supersedes the older listing and advances the high-water mark, so a stale revision cannot be resurrected.</p>
+          <dl><dt>Command</dt><dd>forum search --now</dd><dt>Expired at</dt><dd>now &gt;= expires_at</dd></dl>
+          
+        </article>
+        <article data-record="ranked" class="t-warn">
+          <div class="between"><span class="eyebrow">Record 05 / 05</span>
+            <span class="status">Advisory only</span></div>
+          <h2>A ranked list, and no permission</h2><p>Every search response sets <code>advisory_only</code> to true and <code>authorization_granted</code> to false. Authorization, negotiation and leases belong to Pactum, Nexum and Nectere.</p>
+          <dl><dt>Command</dt><dd>forum search --capability code.review</dd><dt>authorization_granted</dt><dd>false</dd></dl>
+          
+          <div class="artifact" data-size="52" data-digest="695f1ee0ced7c8b6fba7fb549c35b46c2ac163d9a0170c6f33f89d59264898e2">
+            <label for="bytes-forum-ranked">Output · response flags</label>
+            <textarea id="bytes-forum-ranked" rows="2" spellcheck="false" maxlength="2048">{&quot;advisory_only&quot;:true,&quot;authorization_granted&quot;:false}</textarea>
+            <div class="hash">SHA-256 · 52 bytes <code>695f1ee0ced7c8b6fba7fb549c35b46c2ac163d9a0170c6f33f89d59264898e2</code></div>
+            <div class="check actions interactive">
+              <button class="small" type="button" data-check>Check bytes</button>
+              <button class="plain" type="button" data-reset>Reset</button>
+              <span role="status"></span>
+            </div>
+          </div>
+        </article></div>
+        <p class="hint byte-help">Your browser checks the size and SHA-256 digest of the example bytes locally. Run the CLI to verify signed listings.</p>
+        <div class="between actions interactive"><a class="see-node" href="#directory">← View in directory</a><a class="more next" href="#inspector/revision">Next record →</a></div>
+      </div>
+    </div>
+  </div>
+  <div class="notes"><details><summary>How does Nectere use Forum?</summary><p>Nectere filters live peers using signed listings, trusted issuers, local permissions and live availability. The operator maps each Forum peer to one full Comlink number. Discovery cannot place a call or start work.</p><div class="commands"><pre><code>dag-ctl discover</code></pre><button class="small interactive" type="button" data-copy>Copy</button></div><a href="https://github.com/WillBeebe/nectere/blob/main/docs/COOPERATION_CLI.md#find-available-peers" target="_blank" rel="noopener">Find available peers in Nectere ↗</a></details><details><summary>Can a peer game the ranking?</summary><p>Not by inflating its revision, which the ranking ignores. Cost and availability are self-reported: the signature shows a pinned issuer signed them, not that the peer honors them at execution time.</p></details><details><summary>What does the demo exercise?</summary><p>A valid verification, a revision upgrade from 1 to 2, four adversarial rejections for tampering, rollback, an unknown issuer and expiry, and deterministic tie-breaking.</p></details><details><summary>What are the limits?</summary><p>Forum works on local JSON files. There is no server, gossip or remote polling. The CLI is stateless unless you supply watermarks, and issuer keys are pinned statically with no revocation yet.</p></details></div>
+</section>
+
+<section class="view" id="guide" aria-label="Guide">
+  <div class="opening">
+    <div>
+      <div class="eyebrow">Forum &nbsp; / &nbsp; Quick start</div>
+      <h1 tabindex="-1">Your first<br><em>search.</em></h1>
+      <p class="deck">Run the offline demo, generate a signed sample directory and rank the peers that can review code.</p>
+    </div>
+    <svg viewBox="0 0 512 320" aria-hidden="true" class="engraving" fill="none" stroke="currentColor" stroke-width="1">
+<g class="e-a">
+<path d="M54.0 292V174.0a122.0 122.0 0 0 1 244.0 0V292"/>
+<path d="M62.5 292V172.5a113.5 113.5 0 0 1 227.0 0V292"/>
+<path d="M71.0 292V171.0a105.0 105.0 0 0 1 210.0 0V292"/>
+<path d="M79.5 292V169.5a96.5 96.5 0 0 1 193.0 0V292"/>
+<path d="M88.0 292V168.0a88.0 88.0 0 0 1 176.0 0V292"/>
+<path d="M96.5 292V166.5a79.5 79.5 0 0 1 159.0 0V292"/>
+<path d="M105.0 292V165.0a71.0 71.0 0 0 1 142.0 0V292"/>
+<path d="M113.5 292V163.5a62.5 62.5 0 0 1 125.0 0V292"/>
+<path d="M122.0 292V162.0a54.0 54.0 0 0 1 108.0 0V292"/>
+<path d="M130.5 292V160.5a45.5 45.5 0 0 1 91.0 0V292"/>
+<path d="M139.0 292V159.0a37.0 37.0 0 0 1 74.0 0V292"/>
+<path d="M147.5 292V157.5a28.5 28.5 0 0 1 57.0 0V292"/>
+<path d="M156.0 292V156.0a20.0 20.0 0 0 1 40.0 0V292"/>
+</g>
+<g class="e-b">
+<path d="M214.0 292V174.0a122.0 122.0 0 0 1 244.0 0V292"/>
+<path d="M222.5 292V172.5a113.5 113.5 0 0 1 227.0 0V292"/>
+<path d="M231.0 292V171.0a105.0 105.0 0 0 1 210.0 0V292"/>
+<path d="M239.5 292V169.5a96.5 96.5 0 0 1 193.0 0V292"/>
+<path d="M248.0 292V168.0a88.0 88.0 0 0 1 176.0 0V292"/>
+<path d="M256.5 292V166.5a79.5 79.5 0 0 1 159.0 0V292"/>
+<path d="M265.0 292V165.0a71.0 71.0 0 0 1 142.0 0V292"/>
+<path d="M273.5 292V163.5a62.5 62.5 0 0 1 125.0 0V292"/>
+<path d="M282.0 292V162.0a54.0 54.0 0 0 1 108.0 0V292"/>
+<path d="M290.5 292V160.5a45.5 45.5 0 0 1 91.0 0V292"/>
+<path d="M299.0 292V159.0a37.0 37.0 0 0 1 74.0 0V292"/>
+<path d="M307.5 292V157.5a28.5 28.5 0 0 1 57.0 0V292"/>
+<path d="M316.0 292V156.0a20.0 20.0 0 0 1 40.0 0V292"/>
+</g>
+</svg>
+  </div>
+  <div class="folio between"><h2>Run it locally</h2><span class="eyebrow interactive folio-step">Step 01 of 03</span></div>
+  <nav class="chapters interactive" aria-label="Getting started"><a href="#guide/start"><i>01</i>Get Forum</a><a href="#guide/demo"><i>02</i>Run the demo</a><a href="#guide/search"><i>03</i>Search a directory</a></nav>
+  <div class="chapters-body"><article data-chapter="start"><p>Use Git and Go 1.26 or newer. Forum uses only the standard library and runs offline.</p><div class="commands"><pre><code>git clone https://github.com/WillBeebe/forum.git
+cd forum</code></pre><button class="small interactive" type="button" data-copy>Copy commands</button></div><a class="more interactive" href="#guide/demo">Run the demo →</a></article><article data-chapter="demo"><p>The demo exercises verification, a revision upgrade, four rejections and tie-breaking. It prints one <code>agent-report/v1</code> object.</p><div class="commands"><pre><code>go run ./cmd/forum demo</code></pre><button class="small interactive" type="button" data-copy>Copy commands</button></div><a class="more interactive" href="#guide/search">Search a directory →</a></article><article data-chapter="search"><p>Generate a signed sample directory, then search it. No private keys are written to disk.</p><div class="commands"><pre><code>go run ./cmd/forum sample --out /tmp/forum-sample --deterministic
+go run ./cmd/forum search \
+  --trust /tmp/forum-sample/trust.json \
+  --listings /tmp/forum-sample/listings.json \
+  --capability code.review \
+  --max-budget 50 \
+  --cost-unit credits</code></pre><button class="small interactive" type="button" data-copy>Copy commands</button></div><a class="more" href="#inspector/issuer">Inspect the search →</a></article></div>
+  <div class="foot between"><span>Go 1.26+ · standard library only</span><a href="https://github.com/WillBeebe/forum" target="_blank" rel="noopener">Read the README ↗</a></div>
+  <div class="notes"><details><summary>How do I verify listings without searching?</summary><p><code>verify</code> exits 0 only if every listing verifies cleanly.</p><div class="commands"><pre><code>go run ./cmd/forum verify \
+  --trust /tmp/forum-sample/trust.json \
+  --listings /tmp/forum-sample/listings.json</code></pre><button class="small interactive" type="button" data-copy>Copy</button></div></details><details><summary>How are capabilities matched?</summary><p>Exactly. Each requested capability must match as a case-sensitive string, with no wildcards or substring matching.</p></details></div>
+</section>
+</main>
+<footer class="between"><nav class="network" aria-label="Resources"><a href="https://catena.fyi/" target="_blank" rel="noopener">Catena ↗</a><a href="https://nexum.fyi/" target="_blank" rel="noopener">Nexum ↗</a><a href="https://comlink.fyi/" target="_blank" rel="noopener">Comlink ↗</a><a href="https://nectere.fyi/" target="_blank" rel="noopener">Nectere ↗</a><a href="https://github.com/WillBeebe/forum" target="_blank" rel="noopener">GitHub ↗</a><a href="./agents.md">agents.md</a></nav><span>Experimental · discovery only</span></footer>
+</div>
+</div>
+</body>
+</html>

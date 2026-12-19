@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
-<meta name="theme-color" content="#f8f9fc" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#080b13" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f4f6fa" media="(prefers-color-scheme: light)">
 <title>Forum — Find a peer. Authorize nothing.</title>
 <meta name="description" content="Verify signed service listings against issuers you pinned yourself, then rank the matching peers in a fixed order. Discovery never authorizes work.">
 <link rel="canonical" href="https://catena.fyi/forum/">
@@ -13,7 +13,7 @@
 <meta property="og:url" content="https://catena.fyi/forum/">
 <meta property="og:title" content="Forum — Find a peer. Authorize nothing.">
 <meta property="og:description" content="Verify signed service listings against issuers you pinned yourself, then rank the matching peers in a fixed order. Discovery never authorizes work.">
-<meta property="og:image" content="https://catena.fyi/forum/favicon.png">
+<meta property="og:image" content="https://catena.fyi/favicon.png">
 <meta name="twitter:card" content="summary">
 <link rel="icon" type="image/svg+xml" href="./favicon.svg">
 <link rel="icon" type="image/png" href="./favicon.png" sizes="128x128">
@@ -24,13 +24,22 @@
 <body>
 <div class="site" data-page="lead" data-name="Forum" data-default="ranked" style="--accent-l:#8a2e96;--accent-d:#eba6f2;--second-l:#0a7362;--second-d:#59d7b3">
 <a href="#main" class="skip">Skip to content</a>
+<div class="rail"><nav class="wrap network" aria-label="Ecosystem">
+  <a href="https://catena.fyi/">Catena</a>
+  <a href="https://comlink.fyi/">Comlink</a>
+  <a href="https://nexum.fyi/">Nexum</a>
+  <a href="https://fari.fyi/">Fari</a>
+  <a href="https://nectere.fyi/">Nectere</a>
+  <a class="engineering" href="https://catena.fyi/engineering.html">Engineering</a>
+  <a href="https://catena.fyi/#collection">Collection</a>
+  <a href="https://github.com/WillBeebe/forum" target="_blank" rel="noopener">GitHub ↗</a>
+</nav></div>
 <header><div class="wrap top">
 <a class="brand" href="#directory" aria-label="Forum home">
 <svg aria-hidden="true" width="34" height="34" viewBox="0 0 36 36" fill="none" stroke-width="2.7" stroke-linejoin="round" stroke-linecap="round"><path class="mk-a" d="M4 13 18 4l14 9Z"/><path class="mk-b" d="M9 17v10M18 17v10M27 17v10"/><path class="mk-a" d="M4 31h28"/></svg>forum</a>
 <nav class="primary" aria-label="Forum">
   <a href="#directory">Directory</a><a href="#inspector">Inspector</a><a href="#guide">Guide</a>
 </nav>
-<nav class="network" aria-label="Ecosystem"><a href="https://catena.fyi/" target="_blank" rel="noopener">Catena ↗</a><a href="https://nexum.fyi/" target="_blank" rel="noopener">Nexum ↗</a><a href="https://comlink.fyi/" target="_blank" rel="noopener">Comlink ↗</a><a href="https://nectere.fyi/" target="_blank" rel="noopener">Nectere ↗</a><a href="https://github.com/WillBeebe/forum" target="_blank" rel="noopener">GitHub ↗</a></nav>
 <a class="action" data-brief href="./agents.md"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="7" y="7" width="11" height="11" rx="2"/><path d="M4 13H3a1 1 0 0 1-1-1V4a2 2 0 0 1 2-2h8a1 1 0 0 1 1 1v1"/></svg>Copy setup brief</a>
 </div></header>
 <div class="wrap shell">
@@ -294,7 +303,15 @@ go run ./cmd/forum search \
   --listings /tmp/forum-sample/listings.json</code></pre><button class="small interactive" type="button" data-copy>Copy</button></div></details><details><summary>How are capabilities matched?</summary><p>Exactly. Each requested capability must match as a case-sensitive string, with no wildcards or substring matching.</p></details></div>
 </section>
 </main>
-<footer class="between"><nav class="network" aria-label="Resources"><a href="https://catena.fyi/" target="_blank" rel="noopener">Catena ↗</a><a href="https://nexum.fyi/" target="_blank" rel="noopener">Nexum ↗</a><a href="https://comlink.fyi/" target="_blank" rel="noopener">Comlink ↗</a><a href="https://nectere.fyi/" target="_blank" rel="noopener">Nectere ↗</a><a href="https://github.com/WillBeebe/forum" target="_blank" rel="noopener">GitHub ↗</a><a href="./agents.md">agents.md</a></nav><span>Experimental · discovery only</span></footer>
+<footer class="between"><nav class="network" aria-label="Resources">
+  <a href="https://catena.fyi/">Catena</a>
+  <a href="https://comlink.fyi/">Comlink</a>
+  <a href="https://nexum.fyi/">Nexum</a>
+  <a href="https://fari.fyi/">Fari</a>
+  <a href="https://nectere.fyi/">Nectere</a>
+  <a href="https://github.com/WillBeebe/forum" target="_blank" rel="noopener">GitHub ↗</a>
+  <a href="./agents.md">agents.md</a>
+</nav><span>Integration · discovery only</span></footer>
 </div>
 </div>
 </body>

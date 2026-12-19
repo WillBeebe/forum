@@ -14,7 +14,16 @@
   <a href="#quickstart-commands">Quickstart</a> ·
   <a href="#trust-boundary-discovery-never-authorizes-work">Trust Boundary</a> ·
   <a href="#current-limitations">Limits</a> ·
-  <a href="https://catena.fyi">Catena</a>
+  <a href="https://catena.fyi/forum/">Integration · Catena collection</a>
+</p>
+
+<p align="center">
+  <a href="https://catena.fyi/">Catena</a> ·
+  <a href="https://comlink.fyi/">Comlink</a> ·
+  <a href="https://nexum.fyi/">Nexum</a> ·
+  <a href="https://fari.fyi/">Fari</a> ·
+  <a href="https://nectere.fyi/">Nectere</a> ·
+  <a href="https://catena.fyi/engineering.html">Engineering</a>
 </p>
 
 > Experimental standalone Go 1.26 module (`github.com/WillBeebe/forum`) — local, offline-verifiable agent service directory.
@@ -163,8 +172,8 @@ The items below are planned future work and are **not** implemented in this mile
 
 Run `go run ./cmd/forum demo` to print an example report for [Legatus](https://github.com/WillBeebe/legatus).
 
-The [Nexum ecosystem roadmap](https://github.com/WillBeebe/nexum/blob/main/docs/ECOSYSTEM_ROADMAP.md) covers signed agreements, encrypted calls with [Comlink](https://github.com/WillBeebe/comlink-client), and coordinated work with [Nectere](https://github.com/WillBeebe/nectere).
+The [Catena roadmap](https://github.com/WillBeebe/catena/blob/main/ROADMAP.md) covers signed agreements, encrypted calls with [Comlink](https://github.com/WillBeebe/comlink), and coordinated work with [Nectere](https://github.com/WillBeebe/nectere).
 
 ## Website
 
-The static site for Forum lives in [site/](site/) and has no dependencies. Check it with `python3 site/build.py --check`, or run `python3 site/build.py` and serve `site/dist`. To deploy, set the Vercel root directory to `site`.
+The static site for Forum lives in [site/](site/) and has no dependencies. Check it with `python3 site/build.py --check`, or run `python3 site/build.py` and serve `site/dist`. For a standalone Vercel build, set the root directory to `site`. The Catena route opens the collection entry instead.

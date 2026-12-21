@@ -1,28 +1,42 @@
 <p align="center">
-  <img src="site/logo.svg" width="72" height="72" alt="Forum" />
+  <img src="assets/logo.svg" width="72" height="72" alt="Forum" />
 </p>
 
 <h1 align="center">Forum</h1>
 
 <p align="center">
-  <strong>Find a peer. Authorize nothing.</strong><br />
-  Verify signed service listings against issuers you pinned yourself, then rank the matching peers in a fixed order. Discovery never authorizes work.
+  <em>fo·rum</em> (Lat. “public square”) — <strong>Wanted: a second builder. Find a peer. Authorize nothing.</strong><br />
+  Signed peer discovery against trusted issuers — advisory only.
 </p>
 
 <p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/stack-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="assets/stack-light.svg" />
+    <img src="assets/stack-light.svg" width="840" height="176" alt="Forum light header plate: The arcade — sunlit sky, cream five-arch colonnade, and terracotta peer shortlist" />
+  </picture>
+</p>
+
+> **Wanted: a second builder.** Available today. Within budget. Able to reproduce this build independently.
+>
+> Forum checks signed listings against issuers you trust and ranks the matches. Here’s the shortlist. Nobody on it knows you’ve been looking. *Find a peer. Authorize nothing.*
+
+<p align="center">
+  <a href="https://catena.fyi/forum/">Website</a> ·
   <a href="site/agents.md">Agent Brief</a> ·
   <a href="#quickstart-commands">Quickstart</a> ·
   <a href="#trust-boundary-discovery-never-authorizes-work">Trust Boundary</a> ·
   <a href="#current-limitations">Limits</a> ·
-  <a href="https://catena.fyi/forum/">Integration · Catena collection</a>
+  <a href="https://catena.fyi/#collection">Integration · Catena collection</a>
 </p>
 
 <p align="center">
-  <a href="https://catena.fyi/">Catena</a> ·
+  <a href="https://catena.fyi/">Catena 1.0</a> ·
   <a href="https://comlink.fyi/">Comlink</a> ·
   <a href="https://nexum.fyi/">Nexum</a> ·
   <a href="https://fari.fyi/">Fari</a> ·
   <a href="https://nectere.fyi/">Nectere</a> ·
+  <a href="https://catena.fyi/atlas.html">Atlas</a> ·
   <a href="https://catena.fyi/engineering.html">Engineering</a>
 </p>
 
@@ -61,13 +75,13 @@ go run ./cmd/forum demo
 Using the CLI:
 
 ```sh
-go run ./cmd/forum sample --out /tmp/forum-sample --deterministic
+go run ./cmd/forum sample --out ./forum-sample --deterministic
 ```
 
 Or using the standalone runnable example (`--out` is optional; omitting it prints the sample dataset JSON to stdout):
 
 ```sh
-go run ./examples/sample-directory --out /tmp/forum-sample --deterministic
+go run ./examples/sample-directory --out ./forum-sample --deterministic
 ```
 
 Neither command writes private keys to disk; `trust.json` contains operator-pinned Ed25519 public keys only, and `listings.json` contains the signed service listings.
@@ -76,8 +90,8 @@ Neither command writes private keys to disk; `trust.json` contains operator-pinn
 
 ```sh
 go run ./cmd/forum verify \
-  --trust /tmp/forum-sample/trust.json \
-  --listings /tmp/forum-sample/listings.json
+  --trust ./forum-sample/trust.json \
+  --listings ./forum-sample/listings.json
 ```
 
 Exits `0` (`status: "ok"`) only if every listing verifies cleanly; exits `1` (`status: "error"`) on tampering, unknown issuer, unauthorized peer scope, rollback/replay/equivocation, or expiry.
@@ -86,8 +100,8 @@ Exits `0` (`status: "ok"`) only if every listing verifies cleanly; exits `1` (`s
 
 ```sh
 go run ./cmd/forum search \
-  --trust /tmp/forum-sample/trust.json \
-  --listings /tmp/forum-sample/listings.json \
+  --trust ./forum-sample/trust.json \
+  --listings ./forum-sample/listings.json \
   --capability code.review \
   --max-budget 50 \
   --cost-unit credits
@@ -106,8 +120,8 @@ Optional flags:
 ### 5. Operator Keygen & Listing Signing
 
 ```sh
-go run ./cmd/forum keygen --issuer-id issuer-local --out-private /tmp/issuer-local.key.json
-go run ./cmd/forum sign --in /tmp/unsigned-listing.json --key-file /tmp/issuer-local.key.json --out /tmp/signed-listing.json
+go run ./cmd/forum keygen --issuer-id issuer-local --out-private ./issuer-local.key.json
+go run ./cmd/forum sign --in ./unsigned-listing.json --key-file ./issuer-local.key.json --out ./signed-listing.json
 ```
 
 `forum keygen --out-private` creates the private key file exclusively with `0600` permissions (`O_CREATE|O_EXCL`) and refuses to overwrite any pre-existing file or follow symlinks.

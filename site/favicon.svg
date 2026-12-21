@@ -1,13 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="36" height="36" fill="none" stroke-width="2.7" stroke-linejoin="round" stroke-linecap="round">
-  <style>
-    .a { stroke: #8a2e96; }
-    .b { stroke: #0a7362; }
-    @media (prefers-color-scheme: dark) {
-      .a { stroke: #eba6f2; }
-      .b { stroke: #59d7b3; }
-    }
-  </style>
-  <path class="a" d="M4 13 18 4l14 9Z"/>
-  <path class="b" d="M9 17v10M18 17v10M27 17v10"/>
-  <path class="a" d="M4 31h28"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" role="img" aria-label="Forum"><title>Forum</title><rect x="2.60" y="2.60" width="58.80" height="58.80" rx="14" fill="#2e76ac" stroke="#182e51" stroke-width="3.2"/><rect x="8" y="21" width="48" height="31" rx="2" fill="#ffe8b2"/><path d="M12 52 V35 A5 5 0 0 1 22 35 V52 Z" fill="#182e51"/><path d="M26 52 V33 A6 6 0 0 1 38 33 V52 Z" fill="#d95830"/><path d="M42 52 V35 A5 5 0 0 1 52 35 V52 Z" fill="#182e51"/></svg>

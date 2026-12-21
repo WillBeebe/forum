@@ -27,10 +27,10 @@ go run ./cmd/forum demo
 Generate a signed sample directory, then search it. No private keys are written to disk.
 
 ```sh
-go run ./cmd/forum sample --out /tmp/forum-sample --deterministic
+go run ./cmd/forum sample --out ./forum-sample --deterministic
 go run ./cmd/forum search \
-  --trust /tmp/forum-sample/trust.json \
-  --listings /tmp/forum-sample/listings.json \
+  --trust ./forum-sample/trust.json \
+  --listings ./forum-sample/listings.json \
   --capability code.review \
   --max-budget 50 \
   --cost-unit credits

@@ -1,48 +1,54 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#080b13" media="(prefers-color-scheme: dark)">
-<meta name="theme-color" content="#f4f6fa" media="(prefers-color-scheme: light)">
-<title>Forum — Find a peer. Authorize nothing.</title>
-<meta name="description" content="Verify signed service listings against issuers you pinned yourself, then rank the matching peers in a fixed order. Discovery never authorizes work.">
+<meta name="theme-color" content="#fdf2d8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111f36" media="(prefers-color-scheme: dark)">
+<title>Forum — The arcade · Find a peer. Authorize nothing.</title>
+<meta name="description" content="Wanted: a second builder. Verify signed service listings against issuers you pinned yourself, then rank the matching peers in a fixed order. Discovery never authorizes work.">
 <link rel="canonical" href="https://catena.fyi/forum/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://catena.fyi/forum/">
-<meta property="og:title" content="Forum — Find a peer. Authorize nothing.">
-<meta property="og:description" content="Verify signed service listings against issuers you pinned yourself, then rank the matching peers in a fixed order. Discovery never authorizes work.">
+<meta property="og:title" content="Forum — The arcade · Find a peer. Authorize nothing.">
+<meta property="og:description" content="Wanted: a second builder. Verify signed service listings against issuers you pinned yourself, then rank the matching peers in a fixed order. Discovery never authorizes work.">
 <meta property="og:image" content="https://catena.fyi/favicon.png">
 <meta name="twitter:card" content="summary">
 <link rel="icon" type="image/svg+xml" href="./favicon.svg">
 <link rel="icon" type="image/png" href="./favicon.png" sizes="128x128">
 <link rel="icon" href="./favicon.ico" sizes="any">
 <link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./identity.css">
 <script src="./site.js" defer></script>
+<script src="./identity.js" defer></script>
 </head>
 <body>
-<div class="site" data-page="lead" data-name="Forum" data-default="ranked" style="--accent-l:#8a2e96;--accent-d:#eba6f2;--second-l:#0a7362;--second-d:#59d7b3">
+<div class="site cid-has-world" data-page="lead" data-name="Forum" data-default="ranked">
 <a href="#main" class="skip">Skip to content</a>
-<div class="rail"><nav class="wrap network" aria-label="Ecosystem">
-  <a href="https://catena.fyi/">Catena</a>
+<div class="rail"><nav class="wrap network" aria-label="Catena ecosystem">
+  <a href="https://catena.fyi/">Catena 1.0</a>
   <a href="https://comlink.fyi/">Comlink</a>
   <a href="https://nexum.fyi/">Nexum</a>
   <a href="https://fari.fyi/">Fari</a>
   <a href="https://nectere.fyi/">Nectere</a>
   <a class="engineering" href="https://catena.fyi/engineering.html">Engineering</a>
+  <a href="https://catena.fyi/atlas.html">Atlas</a>
   <a href="https://catena.fyi/#collection">Collection</a>
   <a href="https://github.com/WillBeebe/forum" target="_blank" rel="noopener">GitHub ↗</a>
+  <button type="button" class="cid-eco-toggle" data-eco-theme-toggle aria-pressed="false" hidden>Dark mode</button>
 </nav></div>
+<div class="cid-world" data-world="forum">
 <header><div class="wrap top">
 <a class="brand" href="#directory" aria-label="Forum home">
-<svg aria-hidden="true" width="34" height="34" viewBox="0 0 36 36" fill="none" stroke-width="2.7" stroke-linejoin="round" stroke-linecap="round"><path class="mk-a" d="M4 13 18 4l14 9Z"/><path class="mk-b" d="M9 17v10M18 17v10M27 17v10"/><path class="mk-a" d="M4 31h28"/></svg>forum</a>
+<img src="./logo.svg" width="34" height="34" alt="" aria-hidden="true"><span>Forum</span><span class="cid-brand-tag">15 · Discovery</span></a>
 <nav class="primary" aria-label="Forum">
   <a href="#directory">Directory</a><a href="#inspector">Inspector</a><a href="#guide">Guide</a>
 </nav>
 <a class="action" data-brief href="./agents.md"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="7" y="7" width="11" height="11" rx="2"/><path d="M4 13H3a1 1 0 0 1-1-1V4a2 2 0 0 1 2-2h8a1 1 0 0 1 1 1v1"/></svg>Copy setup brief</a>
 </div></header>
-<div class="wrap shell">
+<div class="shell">
+<div class="wrap">
 <div role="status" class="copy-status"></div>
 <textarea id="agent-instructions" class="brief-field" hidden readonly aria-label="Setup brief"># Try Forum locally
 
@@ -73,10 +79,10 @@ go run ./cmd/forum demo
 Generate a signed sample directory, then search it. No private keys are written to disk.
 
 ```sh
-go run ./cmd/forum sample --out /tmp/forum-sample --deterministic
+go run ./cmd/forum sample --out ./forum-sample --deterministic
 go run ./cmd/forum search \
-  --trust /tmp/forum-sample/trust.json \
-  --listings /tmp/forum-sample/listings.json \
+  --trust ./forum-sample/trust.json \
+  --listings ./forum-sample/listings.json \
   --capability code.review \
   --max-budget 50 \
   --cost-unit credits
@@ -87,10 +93,48 @@ go run ./cmd/forum search \
 Forum is advisory. Negotiate policy, acquire a lease and verify outcomes independently before any work is dispatched.
 </textarea>
 <noscript><p>Read the walkthrough below or <a href="./agents.md">open the setup brief</a>. The interactive checks need JavaScript.</p></noscript>
+</div>
 <main id="main" tabindex="-1">
 <section class="view" id="directory" aria-label="Directory">
+  <section class="cid-hero" aria-labelledby="cid-forum-title">
+    <div class="cid-hero-in">
+      <div>
+        <div class="cid-eyebrow">
+          <span class="cid-pill">15 · fo·rum (public square)</span>
+          <span>Companion · The arcade</span>
+        </div>
+        <h1 id="cid-forum-title" class="cid-title" tabindex="-1">Forum</h1>
+        <p class="cid-headline">Wanted: a second builder. Find a peer. Authorize nothing.</p>
+        <div class="cid-lead">
+          <p>Available today. Within budget. Able to reproduce this build independently.</p>
+          <p>Forum checks signed listings against issuers you trust and ranks the matches. Here’s the shortlist. Nobody on it knows you’ve been looking.</p>
+        </div>
+        <p class="cid-turn">The listing is the end of discovery. You still choose whether to ring them over Comlink.</p>
+        <div class="cid-hero-links">
+          <a class="cid-btn cid-btn-strong" href="#directory-arcade">Walk the directory ↓</a>
+          <a class="cid-btn" href="#inspector">Inspect search →</a>
+          <a class="cid-btn" href="https://comlink.fyi/">Ring over Comlink ↗</a>
+          <a class="cid-btn" href="https://nectere.fyi/">Coordinate in Nectere ↗</a>
+        </div>
+        <div class="cid-device-row">
+          <span class="cid-device-mark" data-cid-device="forum"></span>
+          <div class="cid-device-meta"><strong>Open arcade</strong> · Directory navigation</div>
+        </div>
+      </div>
+      <div class="cid-stage-card">
+        <div class="cid-stage-head">
+          <h2>Find a peer</h2>
+          <span class="cid-mono">15 · Cut-paper arcade</span>
+        </div>
+        <p class="cid-stage-help">Filter the arcade by capability. You get a shortlist, never a ringing phone or an automatic hire.</p>
+        <div data-cid-mount="forum"></div>
+        <noscript><div class="cid-noscript"><strong>Forum — The arcade:</strong> Find a peer. Filter the arcade by capability. You get a shortlist, never a ringing phone or an automatic hire. The listing is the end of discovery. You still choose whether to ring them over Comlink.</div></noscript>
+      </div>
+    </div>
+  </section>
+  <div class="wrap cid-arcade-wrap" id="directory-arcade">
   <div class="eyebrow lead">Go library &amp; CLI &nbsp; / &nbsp; Discovery only</div>
-  <h1 tabindex="-1">Find a peer. Authorize nothing.</h1>
+  <h2 class="cid-section-title">Find a peer. Authorize nothing.</h2>
   <p class="deck">Forum verifies signed service listings against issuers you pinned yourself, then ranks the matching peers in a fixed order. A search result is advice. It cannot place a call or start work.</p>
   <div class="panel">
     <div class="bar between">
@@ -183,9 +227,10 @@ Forum is advisory. Negotiate policy, acquire a lease and verify outcomes indepen
   </div>
   <div class="foot between"><a href="https://github.com/WillBeebe/forum" target="_blank" rel="noopener">View the Go source ↗</a><a href="#guide">Run it locally →</a></div>
   <div class="features"><div><h3>Verification fails closed</h3><p>Tampering, an unknown issuer, an unauthorized peer, a rollback, a replay or an expired listing each stop the listing from being used.</p></div><div><h3>An order you can reproduce</h3><p>Ranking is a strict total order that does not depend on input order. Revision is excluded, so a peer cannot climb by inflating it.</p></div><div><h3>Discovery is not authority</h3><p>Forum never issues a token, grants a lease or approves access. Its answer is a list of candidates.</p></div></div>
+  </div>
 </section>
 
-<section class="view" id="inspector" aria-label="Inspector">
+<section class="view wrap" id="inspector" aria-label="Inspector">
   <h1 tabindex="-1">Inspect the search.</h1>
   <p class="deck">See each check a listing passes before it can be ranked, and what the ranked answer does not grant.</p>
   <div class="panel">
@@ -247,7 +292,7 @@ Forum is advisory. Negotiate policy, acquire a lease and verify outcomes indepen
   <div class="notes"><details><summary>How does Nectere use Forum?</summary><p>Nectere filters live peers using signed listings, trusted issuers, local permissions and live availability. The operator maps each Forum peer to one full Comlink number. Discovery cannot place a call or start work.</p><div class="commands"><pre><code>dag-ctl discover</code></pre><button class="small interactive" type="button" data-copy>Copy</button></div><a href="https://github.com/WillBeebe/nectere/blob/main/docs/COOPERATION_CLI.md#find-available-peers" target="_blank" rel="noopener">Find available peers in Nectere ↗</a></details><details><summary>Can a peer game the ranking?</summary><p>Not by inflating its revision, which the ranking ignores. Cost and availability are self-reported: the signature shows a pinned issuer signed them, not that the peer honors them at execution time.</p></details><details><summary>What does the demo exercise?</summary><p>A valid verification, a revision upgrade from 1 to 2, four adversarial rejections for tampering, rollback, an unknown issuer and expiry, and deterministic tie-breaking.</p></details><details><summary>What are the limits?</summary><p>Forum works on local JSON files. There is no server, gossip or remote polling. The CLI is stateless unless you supply watermarks, and issuer keys are pinned statically with no revocation yet.</p></details></div>
 </section>
 
-<section class="view" id="guide" aria-label="Guide">
+<section class="view wrap" id="guide" aria-label="Guide">
   <div class="opening">
     <div>
       <div class="eyebrow">Forum &nbsp; / &nbsp; Quick start</div>
@@ -290,28 +335,30 @@ Forum is advisory. Negotiate policy, acquire a lease and verify outcomes indepen
   <div class="folio between"><h2>Run it locally</h2><span class="eyebrow interactive folio-step">Step 01 of 03</span></div>
   <nav class="chapters interactive" aria-label="Getting started"><a href="#guide/start"><i>01</i>Get Forum</a><a href="#guide/demo"><i>02</i>Run the demo</a><a href="#guide/search"><i>03</i>Search a directory</a></nav>
   <div class="chapters-body"><article data-chapter="start"><p>Use Git and Go 1.26 or newer. Forum uses only the standard library and runs offline.</p><div class="commands"><pre><code>git clone https://github.com/WillBeebe/forum.git
-cd forum</code></pre><button class="small interactive" type="button" data-copy>Copy commands</button></div><a class="more interactive" href="#guide/demo">Run the demo →</a></article><article data-chapter="demo"><p>The demo exercises verification, a revision upgrade, four rejections and tie-breaking. It prints one <code>agent-report/v1</code> object.</p><div class="commands"><pre><code>go run ./cmd/forum demo</code></pre><button class="small interactive" type="button" data-copy>Copy commands</button></div><a class="more interactive" href="#guide/search">Search a directory →</a></article><article data-chapter="search"><p>Generate a signed sample directory, then search it. No private keys are written to disk.</p><div class="commands"><pre><code>go run ./cmd/forum sample --out /tmp/forum-sample --deterministic
+cd forum</code></pre><button class="small interactive" type="button" data-copy>Copy commands</button></div><a class="more interactive" href="#guide/demo">Run the demo →</a></article><article data-chapter="demo"><p>The demo exercises verification, a revision upgrade, four rejections and tie-breaking. It prints one <code>agent-report/v1</code> object.</p><div class="commands"><pre><code>go run ./cmd/forum demo</code></pre><button class="small interactive" type="button" data-copy>Copy commands</button></div><a class="more interactive" href="#guide/search">Search a directory →</a></article><article data-chapter="search"><p>Generate a signed sample directory, then search it. No private keys are written to disk.</p><div class="commands"><pre><code>go run ./cmd/forum sample --out ./forum-sample --deterministic
 go run ./cmd/forum search \
-  --trust /tmp/forum-sample/trust.json \
-  --listings /tmp/forum-sample/listings.json \
+  --trust ./forum-sample/trust.json \
+  --listings ./forum-sample/listings.json \
   --capability code.review \
   --max-budget 50 \
   --cost-unit credits</code></pre><button class="small interactive" type="button" data-copy>Copy commands</button></div><a class="more" href="#inspector/issuer">Inspect the search →</a></article></div>
   <div class="foot between"><span>Go 1.26+ · standard library only</span><a href="https://github.com/WillBeebe/forum" target="_blank" rel="noopener">Read the README ↗</a></div>
   <div class="notes"><details><summary>How do I verify listings without searching?</summary><p><code>verify</code> exits 0 only if every listing verifies cleanly.</p><div class="commands"><pre><code>go run ./cmd/forum verify \
-  --trust /tmp/forum-sample/trust.json \
-  --listings /tmp/forum-sample/listings.json</code></pre><button class="small interactive" type="button" data-copy>Copy</button></div></details><details><summary>How are capabilities matched?</summary><p>Exactly. Each requested capability must match as a case-sensitive string, with no wildcards or substring matching.</p></details></div>
+  --trust ./forum-sample/trust.json \
+  --listings ./forum-sample/listings.json</code></pre><button class="small interactive" type="button" data-copy>Copy</button></div></details><details><summary>How are capabilities matched?</summary><p>Exactly. Each requested capability must match as a case-sensitive string, with no wildcards or substring matching.</p></details></div>
 </section>
 </main>
-<footer class="between"><nav class="network" aria-label="Resources">
-  <a href="https://catena.fyi/">Catena</a>
+<footer class="wrap between"><nav class="network" aria-label="Resources">
+  <a href="https://catena.fyi/">Catena 1.0</a>
   <a href="https://comlink.fyi/">Comlink</a>
   <a href="https://nexum.fyi/">Nexum</a>
   <a href="https://fari.fyi/">Fari</a>
   <a href="https://nectere.fyi/">Nectere</a>
+  <a href="https://catena.fyi/atlas.html">Atlas</a>
   <a href="https://github.com/WillBeebe/forum" target="_blank" rel="noopener">GitHub ↗</a>
   <a href="./agents.md">agents.md</a>
-</nav><span>Integration · discovery only</span></footer>
+</nav><span class="cid-footer-device"><span data-cid-device="forum"></span><span>Integration · discovery only · 15 Forum</span></span></footer>
+</div>
 </div>
 </div>
 </body>

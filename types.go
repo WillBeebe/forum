@@ -6,8 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"strings"
 	"time"
+
+	"github.com/WillBeebe/forum/internal/faritypes"
 )
 
 const (
@@ -54,37 +55,29 @@ const (
 
 // Valid reports whether a is a known availability state.
 func (a Availability) Valid() bool {
-	switch a {
-	case AvailabilityAvailable, AvailabilityDegraded, AvailabilityBusy, AvailabilityOffline:
-		return true
-	default:
-		return false
-	}
+	ok, err := faritypes.TryIsValidAvailability(string(a))
+	return err == nil && ok
 }
 
 // Rank returns a higher integer for better availability states.
 func (a Availability) Rank() int {
-	switch a {
-	case AvailabilityAvailable:
-		return 3
-	case AvailabilityDegraded:
-		return 2
-	case AvailabilityBusy:
-		return 1
-	case AvailabilityOffline:
-		return 0
-	default:
+	r, err := faritypes.TryAvailabilityRank(string(a))
+	if err != nil {
 		return -1
 	}
+	return int(r)
 }
 
 // ParseAvailability parses an availability string strictly.
 func ParseAvailability(s string) (Availability, error) {
-	a := Availability(s)
-	if !a.Valid() {
+	out, err := faritypes.TryParseAvailabilityOutcome(s)
+	if err != nil {
 		return "", fmt.Errorf("unknown availability %q (want available, degraded, busy, or offline)", s)
 	}
-	return a, nil
+	if !out.Ok {
+		return "", errors.New(out.Message)
+	}
+	return Availability(s), nil
 }
 
 // TrustConfig defines the operator-pinned Ed25519 issuer public keys.
@@ -209,58 +202,39 @@ type IngestReport struct {
 	HighWaterMarks map[string]uint64 `json:"high_water_marks"`
 }
 
-// Validate checks structural and semantic invariants of a ServiceListing.
+// Validate checks structural and semantic invariants of a ServiceListing via faritypes.
 func (l ServiceListing) Validate() error {
-	if l.Schema != ListingSchemaV1 {
-		return fmt.Errorf("%w: got %q, want %q", ErrInvalidSchema, l.Schema, ListingSchemaV1)
-	}
-	if err := validateToken("peer_id", l.PeerID); err != nil {
-		return fmt.Errorf("%w: %v", ErrInvalidListing, err)
-	}
-	if err := validateToken("issuer_id", l.IssuerID); err != nil {
-		return fmt.Errorf("%w: %v", ErrInvalidListing, err)
-	}
-	if l.Revision == 0 {
-		return fmt.Errorf("%w: revision must be >= 1", ErrInvalidListing)
-	}
-	if l.IssuedAt.IsZero() {
-		return fmt.Errorf("%w: issued_at is required", ErrInvalidListing)
-	}
-	if l.ExpiresAt.IsZero() {
-		return fmt.Errorf("%w: expires_at is required", ErrInvalidListing)
-	}
-	if !l.ExpiresAt.After(l.IssuedAt) {
-		return fmt.Errorf("%w: expires_at must be strictly after issued_at", ErrInvalidListing)
-	}
-	if len(l.Capabilities) == 0 {
-		return fmt.Errorf("%w: at least one capability is required", ErrInvalidListing)
-	}
-	seenCaps := make(map[string]struct{}, len(l.Capabilities))
-	for i, capName := range l.Capabilities {
-		if err := validateToken(fmt.Sprintf("capabilities[%d]", i), capName); err != nil {
-			return fmt.Errorf("%w: %v", ErrInvalidListing, err)
-		}
-		if _, dup := seenCaps[capName]; dup {
-			return fmt.Errorf("%w: duplicate capability %q", ErrInvalidListing, capName)
-		}
-		seenCaps[capName] = struct{}{}
-	}
-	if err := validateToken("cost_unit", l.CostUnit); err != nil {
-		return fmt.Errorf("%w: %v", ErrInvalidListing, err)
-	}
-	if !l.Availability.Valid() {
-		return fmt.Errorf("%w: invalid availability %q", ErrInvalidListing, l.Availability)
-	}
-	if l.Availability == AvailabilityOffline && l.AvailableSlots > 0 {
-		return fmt.Errorf("%w: offline listing cannot advertise available_slots > 0", ErrInvalidListing)
-	}
-	if l.Availability == AvailabilityAvailable && l.AvailableSlots == 0 {
-		return fmt.Errorf("%w: available listing must advertise available_slots >= 1", ErrInvalidListing)
-	}
+	issuedUTC := l.IssuedAt.UTC()
+	expiresUTC := l.ExpiresAt.UTC()
+	metaKeys := make([]string, 0, len(l.Metadata))
 	for k := range l.Metadata {
-		if err := validateToken("metadata key", k); err != nil {
-			return fmt.Errorf("%w: %v", ErrInvalidListing, err)
+		metaKeys = append(metaKeys, k)
+	}
+	out, err := faritypes.TryValidateServiceListing(faritypes.ListingValidationInput{
+		Schema:         l.Schema,
+		PeerId:         l.PeerID,
+		IssuerId:       l.IssuerID,
+		Revision:       l.Revision,
+		IssuedPresent:  !l.IssuedAt.IsZero(),
+		IssuedSec:      issuedUTC.Unix(),
+		IssuedNsec:     int64(issuedUTC.Nanosecond()),
+		ExpiresPresent: !l.ExpiresAt.IsZero(),
+		ExpiresSec:     expiresUTC.Unix(),
+		ExpiresNsec:    int64(expiresUTC.Nanosecond()),
+		Capabilities:   l.Capabilities,
+		CostUnit:       l.CostUnit,
+		Availability:   string(l.Availability),
+		AvailableSlots: uint64(l.AvailableSlots),
+		MetadataKeys:   metaKeys,
+	})
+	if err != nil {
+		return fmt.Errorf("%w: %v", ErrInvalidListing, err)
+	}
+	if !out.Ok {
+		if out.Code == "invalid_schema" {
+			return fmt.Errorf("%w: %s", ErrInvalidSchema, out.Message)
 		}
+		return fmt.Errorf("%w: %s", ErrInvalidListing, out.Message)
 	}
 	return nil
 }
@@ -282,16 +256,12 @@ func (l ServiceListing) Clone() ServiceListing {
 }
 
 func validateToken(field, val string) error {
-	if val == "" {
-		return fmt.Errorf("%s must be non-empty", field)
+	out, err := faritypes.TryValidateToken(field, val)
+	if err != nil {
+		return fmt.Errorf("%s invalid: %w", field, err)
 	}
-	if strings.TrimSpace(val) != val {
-		return fmt.Errorf("%s must not have leading or trailing whitespace", field)
-	}
-	for _, r := range val {
-		if r < 0x20 || r == 0x7f {
-			return fmt.Errorf("%s must not contain control characters", field)
-		}
+	if !out.Ok {
+		return errors.New(out.Message)
 	}
 	return nil
 }
@@ -312,30 +282,34 @@ func decodeStrictJSON(data []byte, dst any) error {
 	return nil
 }
 
-// RejectionCode maps a forum sentinel error to a stable machine-readable error code.
+var rejectionTags = []struct {
+	err error
+	tag string
+}{
+	{ErrInvalidSchema, "invalid_schema"},
+	{ErrInvalidListing, "invalid_listing"},
+	{ErrUnknownIssuer, "unknown_issuer"},
+	{ErrUnauthorizedIssuerForPeer, "unauthorized_issuer_for_peer"},
+	{ErrInvalidSignature, "invalid_signature"},
+	{ErrExpired, "expired"},
+	{ErrNotYetValid, "not_yet_valid"},
+	{ErrRollback, "rollback"},
+	{ErrReplayRevision, "replay_revision"},
+	{ErrEquivocation, "equivocation"},
+}
+
+// RejectionCode maps a forum sentinel error to a stable machine-readable error code via faritypes.
 func RejectionCode(err error) string {
-	switch {
-	case errors.Is(err, ErrInvalidSchema):
-		return "invalid_schema"
-	case errors.Is(err, ErrInvalidListing):
-		return "invalid_listing"
-	case errors.Is(err, ErrUnknownIssuer):
-		return "unknown_issuer"
-	case errors.Is(err, ErrUnauthorizedIssuerForPeer):
-		return "unauthorized_issuer_for_peer"
-	case errors.Is(err, ErrInvalidSignature):
-		return "invalid_signature"
-	case errors.Is(err, ErrExpired):
-		return "expired"
-	case errors.Is(err, ErrNotYetValid):
-		return "not_yet_valid"
-	case errors.Is(err, ErrRollback):
-		return "rollback"
-	case errors.Is(err, ErrReplayRevision):
-		return "replay_revision"
-	case errors.Is(err, ErrEquivocation):
-		return "equivocation"
-	default:
+	tag := "other"
+	for _, entry := range rejectionTags {
+		if errors.Is(err, entry.err) {
+			tag = entry.tag
+			break
+		}
+	}
+	code, fariErr := faritypes.TryRejectionCodeForTag(tag)
+	if fariErr != nil {
 		return "verification_failed"
 	}
+	return code
 }

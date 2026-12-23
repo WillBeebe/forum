@@ -5,6 +5,8 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"time"
+
+	"github.com/WillBeebe/forum/internal/farisample"
 )
 
 // SampleDataset contains a clean, valid operator trust configuration and a
@@ -17,183 +19,75 @@ type SampleDataset struct {
 }
 
 // BuildSampleDataset generates a valid sample trust configuration and signed
-// directory with multiple peers, capabilities, budgets, availabilities, and a
-// monotonic revision upgrade.
+// directory from the Fari 5 farisample blueprint.
 //
 // When deterministic is true, ephemeral test-only Ed25519 keys are derived from
 // fixed labels so examples and demos are 100% reproducible offline; when false,
 // fresh keys are generated via crypto/rand. Private keys are never returned.
 func BuildSampleDataset(now time.Time, deterministic bool) (SampleDataset, error) {
 	nowUTC := now.UTC()
-	pubAlpha, privAlpha, err := sampleKeypair("forum-sample-issuer-ops-alpha", deterministic)
+	spec, err := farisample.TryBuildSampleDatasetSpec(nowUTC.Unix(), int64(nowUTC.Nanosecond()))
 	if err != nil {
-		return SampleDataset{}, err
-	}
-	pubBeta, privBeta, err := sampleKeypair("forum-sample-issuer-ops-beta", deterministic)
-	if err != nil {
-		return SampleDataset{}, err
+		return SampleDataset{}, fmt.Errorf("build sample dataset spec: %w", err)
 	}
 
-	trust := TrustConfig{
-		Schema: TrustSchemaV1,
-		Issuers: []TrustedIssuer{
-			{
-				IssuerID:    "issuer-ops-alpha",
-				PublicKey:   EncodePublicKey(pubAlpha),
-				Description: "Sample operator key A (ephemeral example key)",
-			},
-			{
-				IssuerID:     "issuer-ops-beta",
-				PublicKey:    EncodePublicKey(pubBeta),
-				Description:  "Sample operator key B scoped to specialist peers",
-				AllowedPeers: []string{"peer-delta", "peer-echo"},
-			},
-		},
-	}
-
-	listings := []struct {
-		listing ServiceListing
-		priv    ed25519.PrivateKey
-	}{
-		{
-			// Revision 1 of peer-alpha, superseded immediately below by revision 2.
-			listing: ServiceListing{
-				Schema:         ListingSchemaV1,
-				PeerID:         "peer-alpha",
-				IssuerID:       "issuer-ops-alpha",
-				Revision:       1,
-				IssuedAt:       nowUTC.Add(-2 * time.Hour),
-				ExpiresAt:      nowUTC.Add(12 * time.Hour),
-				DisplayName:    "Alpha Go Reviewer (v1)",
-				Endpoint:       "local://peer-alpha",
-				Capabilities:   []string{"code.review", "go.test"},
-				CostUnits:      60,
-				CostUnit:       "credits",
-				Availability:   AvailabilityBusy,
-				AvailableSlots: 1,
-				Metadata:       map[string]string{"region": "local", "tier": "standard"},
-			},
-			priv: privAlpha,
-		},
-		{
-			// Revision 2 of peer-alpha (monotonic upgrade: cheaper and available).
-			listing: ServiceListing{
-				Schema:         ListingSchemaV1,
-				PeerID:         "peer-alpha",
-				IssuerID:       "issuer-ops-alpha",
-				Revision:       2,
-				IssuedAt:       nowUTC.Add(-10 * time.Minute),
-				ExpiresAt:      nowUTC.Add(24 * time.Hour),
-				DisplayName:    "Alpha Go Reviewer",
-				Endpoint:       "local://peer-alpha",
-				Capabilities:   []string{"code.review", "go.test"},
-				CostUnits:      40,
-				CostUnit:       "credits",
-				Availability:   AvailabilityAvailable,
-				AvailableSlots: 4,
-				Metadata:       map[string]string{"region": "local", "tier": "standard"},
-			},
-			priv: privAlpha,
-		},
-		{
-			// Ties with peer-alpha on availability (available), cost (40), slots (4),
-			// but has exact single capability "code.review" so ranks ahead for code.review-only queries.
-			listing: ServiceListing{
-				Schema:         ListingSchemaV1,
-				PeerID:         "peer-bravo",
-				IssuerID:       "issuer-ops-alpha",
-				Revision:       1,
-				IssuedAt:       nowUTC.Add(-15 * time.Minute),
-				ExpiresAt:      nowUTC.Add(24 * time.Hour),
-				DisplayName:    "Bravo Focused Reviewer",
-				Endpoint:       "local://peer-bravo",
-				Capabilities:   []string{"code.review"},
-				CostUnits:      40,
-				CostUnit:       "credits",
-				Availability:   AvailabilityAvailable,
-				AvailableSlots: 4,
-				Metadata:       map[string]string{"region": "local", "tier": "specialist"},
-			},
-			priv: privAlpha,
-		},
-		{
-			// Exact tie with peer-bravo on everything except peer_id ("peer-charlie" > "peer-bravo").
-			listing: ServiceListing{
-				Schema:         ListingSchemaV1,
-				PeerID:         "peer-charlie",
-				IssuerID:       "issuer-ops-alpha",
-				Revision:       5,
-				IssuedAt:       nowUTC.Add(-5 * time.Minute),
-				ExpiresAt:      nowUTC.Add(24 * time.Hour),
-				DisplayName:    "Charlie Focused Reviewer",
-				Endpoint:       "local://peer-charlie",
-				Capabilities:   []string{"code.review"},
-				CostUnits:      40,
-				CostUnit:       "credits",
-				Availability:   AvailabilityAvailable,
-				AvailableSlots: 4,
-				Metadata:       map[string]string{"region": "local", "tier": "specialist"},
-			},
-			priv: privAlpha,
-		},
-		{
-			// Cheaper peer (25 credits), available, signed by peer-scoped issuer-ops-beta.
-			listing: ServiceListing{
-				Schema:         ListingSchemaV1,
-				PeerID:         "peer-delta",
-				IssuerID:       "issuer-ops-beta",
-				Revision:       3,
-				IssuedAt:       nowUTC.Add(-20 * time.Minute),
-				ExpiresAt:      nowUTC.Add(24 * time.Hour),
-				DisplayName:    "Delta Budget Reviewer",
-				Endpoint:       "local://peer-delta",
-				Capabilities:   []string{"code.review", "go.test", "sec.audit"},
-				CostUnits:      25,
-				CostUnit:       "credits",
-				Availability:   AvailabilityAvailable,
-				AvailableSlots: 2,
-				Metadata:       map[string]string{"region": "local", "tier": "economy"},
-			},
-			priv: privBeta,
-		},
-		{
-			// Busy peer with lower cost (15 credits) — ranked below available peers.
-			listing: ServiceListing{
-				Schema:         ListingSchemaV1,
-				PeerID:         "peer-echo",
-				IssuerID:       "issuer-ops-beta",
-				Revision:       1,
-				IssuedAt:       nowUTC.Add(-30 * time.Minute),
-				ExpiresAt:      nowUTC.Add(24 * time.Hour),
-				DisplayName:    "Echo Busy Auditor",
-				Endpoint:       "local://peer-echo",
-				Capabilities:   []string{"code.review", "sec.audit"},
-				CostUnits:      15,
-				CostUnit:       "credits",
-				Availability:   AvailabilityBusy,
-				AvailableSlots: 1,
-				Metadata:       map[string]string{"region": "local", "tier": "overflow"},
-			},
-			priv: privBeta,
-		},
-	}
-
-	signed := make([]SignedListing, 0, len(listings))
-	for _, item := range listings {
-		sl, err := SignListing(item.listing, item.priv)
+	privByLabel := make(map[string]ed25519.PrivateKey, len(spec.Issuers))
+	issuers := make([]TrustedIssuer, len(spec.Issuers))
+	for i, iss := range spec.Issuers {
+		pub, priv, err := sampleKeypair(iss.KeyLabel, deterministic)
 		if err != nil {
-			return SampleDataset{}, fmt.Errorf("sign sample listing %q: %w", item.listing.PeerID, err)
+			return SampleDataset{}, err
+		}
+		privByLabel[iss.KeyLabel] = priv
+		var allowed []string
+		if iss.HasAllowedPeers {
+			allowed = append([]string{}, iss.AllowedPeers...)
+		}
+		issuers[i] = TrustedIssuer{
+			IssuerID:     iss.IssuerId,
+			PublicKey:    EncodePublicKey(pub),
+			Description:  iss.Description,
+			AllowedPeers: allowed,
+		}
+	}
+
+	signed := make([]SignedListing, 0, len(spec.Listings))
+	for _, item := range spec.Listings {
+		priv, ok := privByLabel[item.KeyLabel]
+		if !ok {
+			return SampleDataset{}, fmt.Errorf("unknown sample key label %q", item.KeyLabel)
+		}
+		meta := make(map[string]string, len(item.Metadata))
+		for _, pair := range item.Metadata {
+			meta[pair.Key] = pair.Value
+		}
+		listing := ServiceListing{
+			Schema:         item.Schema,
+			PeerID:         item.PeerId,
+			IssuerID:       item.IssuerId,
+			Revision:       item.Revision,
+			IssuedAt:       time.Unix(item.IssuedSec, item.IssuedNsec).UTC(),
+			ExpiresAt:      time.Unix(item.ExpiresSec, item.ExpiresNsec).UTC(),
+			DisplayName:    item.DisplayName,
+			Endpoint:       item.Endpoint,
+			Capabilities:   append([]string(nil), item.Capabilities...),
+			CostUnits:      item.CostUnits,
+			CostUnit:       item.CostUnit,
+			Availability:   Availability(item.Availability),
+			AvailableSlots: uint32(item.AvailableSlots),
+			Metadata:       meta,
+		}
+		sl, err := SignListing(listing, priv)
+		if err != nil {
+			return SampleDataset{}, fmt.Errorf("sign sample listing %q: %w", item.PeerId, err)
 		}
 		signed = append(signed, sl)
 	}
 
 	return SampleDataset{
 		ReferenceTime: nowUTC,
-		Trust:         trust,
-		Directory: DirectoryDocument{
-			Schema:   DirectorySchemaV1,
-			Listings: signed,
-		},
+		Trust:         TrustConfig{Schema: spec.TrustSchema, Issuers: issuers},
+		Directory:     DirectoryDocument{Schema: spec.DirectorySchema, Listings: signed},
 	}, nil
 }
 

@@ -1,5 +1,11 @@
 package forum
 
+import (
+	"unicode/utf8"
+
+	"github.com/WillBeebe/forum/internal/faritypes"
+)
+
 const (
 	// StatusOK indicates successful verification or discovery with no issues.
 	StatusOK = "ok"
@@ -18,8 +24,21 @@ type Report struct {
 	Result  any    `json:"result"`
 }
 
-// NewReport constructs a valid agent-report/v1 Report for forum.
+// NewReport constructs a valid agent-report/v1 Report for forum via faritypes.
 func NewReport(status, summary string, result any) Report {
+	boundedSummary := summary
+	if !utf8.ValidString(boundedSummary) || len(boundedSummary) > 512 {
+		boundedSummary = "summary"
+	}
+	if env, err := faritypes.TryBuildReportEnvelope(status, boundedSummary); err == nil {
+		return Report{
+			Schema:  env.Schema,
+			Project: env.Project,
+			Status:  status,
+			Summary: summary,
+			Result:  result,
+		}
+	}
 	return Report{
 		Schema:  ReportSchemaV1,
 		Project: "forum",

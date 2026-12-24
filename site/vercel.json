@@ -4,6 +4,18 @@
   "buildCommand": "",
   "installCommand": "",
   "outputDirectory": ".",
+  "redirects": [
+    {
+      "source": "/",
+      "destination": "https://comlink.fyi/",
+      "permanent": true
+    },
+    {
+      "source": "/:path*",
+      "destination": "https://comlink.fyi/",
+      "permanent": true
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",
